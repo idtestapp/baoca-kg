@@ -282,6 +282,7 @@ async function dieuHuong() {
   $('#main').innerHTML = '<div class="loading">Đang tải…</div>';
   $('#main').onclick = null;
   dongModal();
+  capNhatSoChoDuyet();
   try {
     if (p[0] === 'bao-ca' && p[1]) return await manHinhBaoCa(p[1]);
     if (p[0] === 'bao-ca') return await danhSachBaoCa();
