@@ -281,7 +281,7 @@ $('#doi-giao-dien').onclick = () => datGiaoDien(document.documentElement.dataset
 
 function veNguoiDung(me) {
   const vai = me.vai_tro.map((v) => VAI_TRO[v]).join(', ');
-  const chu = (me.ho_ten.trim().split(/\s+/).pop() || me.ma_nv).charAt(0).toUpperCase();
+  const chu = (me.ho_ten.replace(/\(.*?\)/g, ' ').trim().split(/\s+/).pop() || me.ma_nv).charAt(0).toUpperCase();
   $('#who').innerHTML = `<span class="avatar">${esc(chu)}</span><div class="ten"><b>${esc(me.ho_ten)}</b><small>${esc(me.ma_nv)} · ${esc(vai)}</small></div>
     <button id="who-out" title="Đăng xuất">Đăng xuất</button>`;
   $('#who-m').innerHTML = `<b>${esc(me.ho_ten)}</b>${esc(me.ma_nv)} · ${esc(vai)}`;
