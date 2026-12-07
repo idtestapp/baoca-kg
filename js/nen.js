@@ -57,10 +57,53 @@ function ngayVN(iso) {
   const [y, m, d] = String(iso).slice(0, 10).split('-');
   return `${d}/${m}/${y}`;
 }
+// Ngày giờ: luôn ngày trước, tháng sau, năm đủ 4 số, rồi đến giờ (vd 30/11/2026 14:07)
 function gioVN(ts) {
   if (!ts) return '';
-  return new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short' }).format(new Date(ts));
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ts)).map((x) => [x.type, x.value]));
+  return `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}`;
 }
+
+/* Ô chọn ngày/tháng luôn hiện dd/mm/yyyy (hoặc mm/yyyy), không phụ thuộc ngôn ngữ của trình duyệt hay máy.
+   Ô gốc của trình duyệt vẫn giữ nguyên (đọc/ghi .value dạng yyyy-mm-dd như cũ) nhưng trong suốt, phủ lên ô hiển thị;
+   bấm vào thì mở lịch chọn của máy. */
+const GIA_TRI_O = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+function hienNgayO(inp) {
+  const v = GIA_TRI_O.get.call(inp);
+  if (!v) return '';
+  if (inp.type === 'month') { const [y, m] = v.split('-'); return `${m}/${y}`; }
+  return ngayVN(v);
+}
+function boocONgay(inp) {
+  if (inp.dataset.boc || !inp.parentNode) return;
+  inp.dataset.boc = '1';
+  const vo = document.createElement('div');
+  vo.className = 'o-ngay';
+  const hien = document.createElement('div');
+  hien.className = 'o-ngay-hien';
+  hien.setAttribute('aria-hidden', 'true');
+  inp.parentNode.insertBefore(vo, inp);
+  vo.appendChild(hien);
+  vo.appendChild(inp);
+  const cap = () => {
+    const t = hienNgayO(inp);
+    hien.innerHTML = `<span class="${t ? '' : 'muted'}">${t || (inp.type === 'month' ? 'mm/yyyy' : 'dd/mm/yyyy')}</span>
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>`;
+    vo.classList.toggle('tat', inp.disabled);
+  };
+  // Gán .value bằng mã cũng cập nhật phần hiển thị
+  Object.defineProperty(inp, 'value', { configurable: true, get() { return GIA_TRI_O.get.call(this); }, set(v) { GIA_TRI_O.set.call(this, v); cap(); } });
+  inp.addEventListener('input', cap);
+  inp.addEventListener('change', cap);
+  inp.addEventListener('click', () => { try { inp.showPicker(); } catch (e) { /* trình duyệt cũ: tự mở khi chạm */ } });
+  inp.addEventListener('focus', () => vo.classList.add('dang-chon'));
+  inp.addEventListener('blur', () => vo.classList.remove('dang-chon'));
+  cap();
+}
+function boocMoiONgay(goc = document) { goc.querySelectorAll?.('input[type=date]:not([data-boc]), input[type=month]:not([data-boc])').forEach(boocONgay); }
+new MutationObserver((ds) => { for (const d of ds) d.addedNodes.forEach((n) => { if (n.nodeType === 1) { if (n.matches('input[type=date], input[type=month]')) boocONgay(n); else boocMoiONgay(n); } }); })
+  .observe(document.documentElement, { childList: true, subtree: true });
 function phutCa(ca) {
   if (!ca) return 480;
   const p = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
@@ -94,7 +137,8 @@ function thongBaoLoi(e) {
   if (/Failed to fetch|NetworkError|network/i.test(m)) return 'Mất kết nối mạng. Kiểm tra mạng rồi thử lại.';
   if (/Invalid login credentials/i.test(m)) return 'Sai mã nhân viên hoặc mật khẩu.';
   if (/banned/i.test(m)) return 'Tài khoản đã bị khóa.';
-  return m;
+  // Thông báo từ máy chủ có ngày dạng 2026-12-07: đổi sang 07/12/2026
+  return m.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, '$3/$2/$1');
 }
 function toast(msg, loi = false) {
   const d = document.createElement('div');
