@@ -337,7 +337,7 @@ window.addEventListener('hashchange', () => { if (S.me && !S.me.phai_doi_mat_kha
 async function dieuHuong() {
   const h = location.hash || '#/bao-ca';
   const p = h.slice(2).split('/');
-  $$('#nav a').forEach((a) => a.classList.toggle('on', h.startsWith(a.dataset.h)));
+  $$('#nav a').forEach((a) => a.classList.toggle('on', h === a.dataset.h || h.startsWith(a.dataset.h + '/')));
   $('#main').innerHTML = '<div class="loading">Đang tải…</div>';
   $('#main').onclick = null;
   dongModal();
