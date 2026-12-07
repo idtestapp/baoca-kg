@@ -1584,6 +1584,7 @@ async function chiTietPhieu(id) {
             ${!coDs && d.trang_thai === 'dang_lam' ? `<button class="btn nho" data-ht="${d.id}">Hoàn tất</button>` : ''}
             ${!coDs && d.trang_thai === 'hoan_tat' ? `<button class="btn nho" data-mlai="${d.id}">Mở lại</button>` : ''}
             <button class="btn nho do" data-dongd="${d.id}">Đóng dòng</button>` : ''}</div>` : ''}
+        ${mo && d.trang_thai === 'dong' && laQD() ? `<div class="actions"><button class="btn nho" data-mold="${d.id}">Mở lại dòng</button></div>` : ''}
       </div>`;
     }).join('')}
     <div class="actions"><a class="btn" href="#/phieu">← Danh sách phiếu</a></div>`;
@@ -1615,6 +1616,10 @@ async function chiTietPhieu(id) {
   }; });
   $$('[data-ht]').forEach((b) => { b.onclick = () => capNhatDong(Number(b.dataset.ht), { trang_thai: 'hoan_tat' }, 'Đã đánh dấu hoàn tất'); });
   $$('[data-mlai]').forEach((b) => { b.onclick = () => capNhatDong(Number(b.dataset.mlai), { trang_thai: 'dang_lam' }, 'Đã mở lại dòng'); });
+  $$('[data-mold]').forEach((b) => { b.onclick = async () => {
+    const ld = await nhapLyDo('Mở lại dòng đã đóng'); if (!ld) return;
+    chay(b, async () => { await q(sb.rpc('mo_lai_dong', { p_dong_id: Number(b.dataset.mold), p_ly_do: ld })); S.dongMo = null; toast('Đã mở lại dòng'); dieuHuong(); });
+  }; });
   $$('[data-dongd]').forEach((b) => { b.onclick = async () => {
     if (await hoi('Đóng dòng', 'Đóng dòng công việc này? Công nhân sẽ không báo ca vào dòng này được nữa.', 'Đóng dòng', true)) capNhatDong(Number(b.dataset.dongd), { trang_thai: 'dong' }, 'Đã đóng dòng');
   }; });
