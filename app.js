@@ -2597,4 +2597,18 @@ function manHinhTaiKhoan() {
   $('#tk-out').onclick = async () => { await sb.auth.signOut(); location.hash = ''; manHinhDangNhap(); };
 }
 
+// Tự nạp bản mới khi app vừa được cập nhật (trình duyệt hay giữ bản cũ trong bộ nhớ đệm)
+async function kiemTraBanMoi() {
+  try {
+    const cur = ((document.querySelector('script[src*="app.js"]') || {}).src || '').match(/v=(\w+)/)?.[1];
+    const t = await fetch('index.html?kt=' + Date.now(), { cache: 'no-store' }).then((r) => r.text());
+    const moi = t.match(/app\.js\?v=(\w+)/)?.[1];
+    if (!cur || !moi || moi === cur || sessionStorage.getItem('da-nap-' + moi)) return;
+    sessionStorage.setItem('da-nap-' + moi, '1');
+    await Promise.all(['./', 'index.html', 'app.js?v=' + moi, 'app.css?v=' + moi].map((u) => fetch(u, { cache: 'reload' }).catch(() => null)));
+    location.reload();
+  } catch (e) { /* mất mạng thì thôi */ }
+}
+if (!window.__SB_TEST__) { kiemTraBanMoi(); setInterval(kiemTraBanMoi, 10 * 60 * 1000); }
+
 khoiDong();
