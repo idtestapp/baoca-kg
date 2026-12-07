@@ -392,3 +392,13 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 }
 #chan-doan { position: fixed; left: 6px; right: 6px; bottom: 6px; z-index: 99; background: #111; color: #0f0; font: 12px/1.4 monospace;
   padding: 8px; border-radius: 8px; max-height: 40vh; overflow: auto; white-space: pre-wrap; }
+
+/* iPhone tự phóng to khi chạm vào ô nhập có chữ nhỏ hơn 16px, làm trang bị lệch: giữ 16px trên điện thoại */
+@media (max-width: 899px) {
+  input, select, textarea { font-size: 16px; }
+  input[type=date], input[type=month] { white-space: nowrap; }
+}
+@media (max-width: 480px) {
+  .grid2 > label.f:has(> input[type=date]), .grid3 > label.f:has(> input[type=date]) { grid-column: 1 / -1; }
+  .hang-loc label.f:has(> input[type=date]) { flex-basis: 100%; }
+}

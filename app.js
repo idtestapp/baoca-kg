@@ -2404,21 +2404,36 @@ async function bcTienDo() {
 }
 
 /* ---------- 5. NG và giao bù ---------- */
-const THEO_NG = { chi_tiet: 'Chi tiết', nguyen_cong: 'Nguyên công', may: 'Máy', cong_nhan: 'Công nhân', ngay: 'Ngày' };
+const THEO_NG = { nguyen_nhan: 'Nguyên nhân lỗi', chi_tiet: 'Chi tiết', nguyen_cong: 'Nguyên công', may: 'Máy', cong_nhan: 'Công nhân', ngay: 'Ngày' };
+// Các phần NG của một dòng gia công theo nguyên nhân (dòng cũ chưa ghi nguyên nhân: loi_id = null)
+const loiCua = (g) => (g.ng_chi_tiet && g.ng_chi_tiet.length ? g.ng_chi_tiet : g.sl_ng ? [{ loi_id: null, sl: g.sl_ng }] : []);
 async function bcNG() {
   const L = LBC();
   L.theoNG ||= 'chi_tiet';
-  const them = `<label class="f"><span>Gộp theo</span><select id="l-theo">${Object.entries(THEO_NG).map(([k, t]) => `<option value="${k}" ${k === L.theoNG ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
-  veBoLoc('khoang', nap, { them, ganThem: (doi) => { $('#l-theo').onchange = () => { L.theoNG = $('#l-theo').value; doi(); }; } });
+  const them = `<label class="f"><span>Gộp theo</span><select id="l-theo">${Object.entries(THEO_NG).map(([k, t]) => `<option value="${k}" ${k === L.theoNG ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+    <label class="f"><span>Chỉ xem lỗi</span><select id="l-loi"><option value="">Tất cả nguyên nhân</option>${S.dm.loi.map((l) => `<option value="${l.id}" ${String(l.id) === L.loiNG ? 'selected' : ''}>${esc(l.ten)}</option>`).join('')}
+      <option value="chua" ${L.loiNG === 'chua' ? 'selected' : ''}>Chưa ghi nguyên nhân</option></select></label>`;
+  veBoLoc('khoang', nap, { them, ganThem: (doi) => { $('#l-theo').onchange = () => { L.theoNG = $('#l-theo').value; doi(); }; $('#l-loi').onchange = () => { L.loiNG = $('#l-loi').value; doi(); }; } });
   async function nap() {
     $('#bc-nd').innerHTML = '<div class="loading">Đang tải…</div>';
     const [gcAll, mapNV, bu] = await Promise.all([layGC(L.tu, L.den), nhomTaiNgay(L.den), q(sb.rpc('ng_chua_giao_bu'))]);
-    const gc = gcAll.filter((g) => g.trang_thai === 'da_duyet' && hopNhomTo(g.nhan_vien_id, mapNV));
+    L.loiNG ||= '';
+    const khopLoi = (x) => !L.loiNG || (L.loiNG === 'chua' ? !x.loi_id : String(x.loi_id) === L.loiNG);
+    // Khi chỉ xem một nguyên nhân: mỗi dòng chỉ tính phần NG của nguyên nhân đó
+    const gc = gcAll.filter((g) => g.trang_thai === 'da_duyet' && hopNhomTo(g.nhan_vien_id, mapNV))
+      .filter((g) => !L.loiNG || loiCua(g).some(khopLoi))
+      .map((g) => (L.loiNG ? { ...g, ng_chi_tiet: loiCua(g).filter(khopLoi), sl_ng: loiCua(g).filter(khopLoi).reduce((s2, x) => s2 + x.sl, 0) } : g));
     const khoa = { chi_tiet: (g) => `${g.ten_san_pham} – ${g.chi_tiet}`, nguyen_cong: (g) => g.ten_nguyen_cong, may: (g) => `${g.ma_may} · ${g.ten_may}`,
       cong_nhan: (g) => `${maNV(g.nhan_vien_id)} · ${tenNV(g.nhan_vien_id)}`, ngay: (g) => g.ngay_bao_ca }[L.theoNG];
     const m = new Map();
-    gc.forEach((g) => { const k = khoa(g); const x = m.get(k) || { ten: k, ok: 0, ng: 0, bb: new Set() }; x.ok += g.sl_ok; x.ng += g.sl_ng; if (g.so_bien_ban) x.bb.add(g.so_bien_ban); m.set(k, x); });
-    const dong = [...m.values()].filter((x) => x.ng > 0).map((x) => ({ ...x, tl: x.ok + x.ng ? x.ng / (x.ok + x.ng) : 0, bbs: [...x.bb].join(', ') })).sort((a, b) => b.ng - a.ng);
+    if (L.theoNG !== 'nguyen_nhan') gc.forEach((g) => {
+      const k = khoa(g); const x = m.get(k) || { ten: k, ok: 0, ng: 0, bb: new Set(), loi: new Map() };
+      x.ok += g.sl_ok; x.ng += g.sl_ng; if (g.so_bien_ban) x.bb.add(g.so_bien_ban);
+      loiCua(g).forEach((l) => { const t = l.loi_id ? tenLoi(l.loi_id) : 'Chưa ghi'; x.loi.set(t, (x.loi.get(t) || 0) + l.sl); });
+      m.set(k, x);
+    });
+    const dong = [...m.values()].filter((x) => x.ng > 0).map((x) => ({ ...x, tl: x.ok + x.ng ? x.ng / (x.ok + x.ng) : 0, bbs: [...x.bb].join(', '),
+      loiTxt: [...x.loi].sort((a, b) => b[1] - a[1]).map(([t, n]) => `${t} ${n}`).join('; ') })).sort((a, b) => b.ng - a.ng);
     const tOk = gc.reduce((s, g) => s + g.sl_ok, 0), tNg = gc.reduce((s, g) => s + g.sl_ng, 0);
     const mL = new Map();
     gc.filter((g) => g.sl_ng > 0).forEach((g) => {
@@ -2435,22 +2450,23 @@ async function bcNG() {
     const cotLoi = [{ t: 'Nguyên nhân lỗi', k: 'ten' }, { t: 'Số lần', k: 'lan', n: true }, { t: 'NG', k: 'ng', n: true },
       { t: 'Tỷ trọng', k: 'tl', n: true, h: (r) => `${fmtPT(r.tl)}${thanh(r.tl, 'do')}`, x: (r) => r.tl },
       { t: 'Chi tiết bị nhiều nhất', k: 'ctNhieu' }, { t: 'Nguyên công bị nhiều nhất', k: 'ncNhieu' }];
-    const cot = [{ t: THEO_NG[L.theoNG], k: 'ten', h: (r) => esc(L.theoNG === 'ngay' ? ngayVN(r.ten) : r.ten) }, { t: 'OK', k: 'ok', n: true }, { t: 'NG', k: 'ng', n: true },
-      { t: 'Tỷ lệ NG', k: 'tl', n: true, h: (r) => `${fmtPT(r.tl)}${thanh(r.tl * 5, 'do')}`, x: (r) => r.tl }, { t: 'Số biên bản', k: 'bbs' }];
+    const cot = L.theoNG === 'nguyen_nhan' ? cotLoi : [{ t: THEO_NG[L.theoNG], k: 'ten', h: (r) => esc(L.theoNG === 'ngay' ? ngayVN(r.ten) : r.ten) }, { t: 'OK', k: 'ok', n: true }, { t: 'NG', k: 'ng', n: true },
+      { t: 'Tỷ lệ NG', k: 'tl', n: true, h: (r) => `${fmtPT(r.tl)}${thanh(r.tl * 5, 'do')}`, x: (r) => r.tl }, { t: 'Nguyên nhân lỗi', k: 'loiTxt' }, { t: 'Số biên bản', k: 'bbs' }];
+    const dongBang = L.theoNG === 'nguyen_nhan' ? theoLoi : dong;
     const dongs = bu.length ? await taiDong(bu.map((x) => x.dong_cv_id)) : [];
     const buDs = bu.map((x) => { const d = dongs.find((z) => z.id === x.dong_cv_id) || {}; return { ct: d.chi_tiet, sp: d.ten_san_pham, phieu: d.phieu_giao_viec?.so_phieu || '', ...x }; });
     $('#bc-nd').innerHTML = `<div class="the-so"><div class="o-so"><span>OK (đã duyệt)</span><b>${fmtSo(tOk)}</b></div><div class="o-so xau"><span>NG</span><b>${fmtSo(tNg)}</b></div>
         <div class="o-so"><span>Tỷ lệ NG</span><b>${fmtPT(tOk + tNg ? tNg / (tOk + tNg) : 0)}</b></div><div class="o-so ${buDs.length ? 'xau' : 'tot'}"><span>Dòng NG chưa giao bù</span><b>${buDs.length}</b></div></div>
-      <p class="muted small">${kyChu()} · chỉ tính báo ca đã duyệt.</p>
-      <h2>NG theo nguyên nhân lỗi</h2><div id="b0"></div>
+      <p class="muted small">${kyChu()} · chỉ tính báo ca đã duyệt${L.loiNG ? ` · chỉ lỗi "${esc(L.loiNG === 'chua' ? 'Chưa ghi nguyên nhân' : tenLoi(Number(L.loiNG)))}"` : ''}.</p>
+      ${L.theoNG === 'nguyen_nhan' ? '' : '<h2>NG theo nguyên nhân lỗi</h2><div id="b0"></div>'}
       <h2>NG theo ${THEO_NG[L.theoNG].toLowerCase()}</h2><div id="b1"></div>
       <h2>NG chưa giao bù (mọi thời điểm)</h2><div id="b2"></div>`;
-    veBang($('#b0'), cotLoi, theoLoi, { rong: 'Không có NG trong kỳ.' });
-    veBang($('#b1'), cot, dong, { rong: 'Không có NG trong kỳ.' });
+    if ($('#b0')) veBang($('#b0'), cotLoi, theoLoi, { rong: 'Không có NG trong kỳ.' });
+    veBang($('#b1'), cot, dongBang, { rong: 'Không có NG trong kỳ.' });
     const cotBu = [{ t: 'Chi tiết', k: 'ct', h: (r) => `${esc(r.ct)}<div class="muted small">${esc(r.sp)}</div>` }, { t: 'Phiếu', k: 'phieu' }, { t: 'NG đã duyệt', k: 'ng_duyet', n: true },
       { t: 'Đã giao bù', k: 'da_giao_bu', n: true }, { t: 'Còn phải bù', k: 'con_phai_bu', n: true, h: (r) => `<b>${fmtSo(r.con_phai_bu)}</b>` }];
     veBang($('#b2'), cotBu, buDs, { rong: 'Không còn NG nào chưa giao bù.' });
-    S.xuatExcel = () => taiExcel(`NG_${tenFileKy()}.xlsx`, [{ ten: 'Theo nguyen nhan loi', rows: rowsExcel(cotLoi, theoLoi) }, { ten: 'NG theo ' + THEO_NG[L.theoNG], rows: rowsExcel(cot, dong) },
+    S.xuatExcel = () => taiExcel(`NG_${tenFileKy()}.xlsx`, [{ ten: 'Theo nguyen nhan loi', rows: rowsExcel(cotLoi, theoLoi) }, ...(L.theoNG === 'nguyen_nhan' ? [] : [{ ten: 'NG theo ' + THEO_NG[L.theoNG], rows: rowsExcel(cot, dong) }]),
       { ten: 'NG chua giao bu', rows: rowsExcel(cotBu, buDs) },
       { ten: 'Chi tiet NG', rows: [['Ngày', 'Công nhân', 'Sản phẩm', 'Chi tiết', 'Nguyên công', 'Máy', 'OK', 'NG', 'Nguyên nhân lỗi', 'Số lượng', 'Số biên bản', 'Số phiếu'],
         ...gc.filter((g) => g.sl_ng > 0).flatMap((g) => (g.ng_chi_tiet && g.ng_chi_tiet.length ? g.ng_chi_tiet : [{ loi_id: null, sl: g.sl_ng }]).map((x) => [ngayVN(g.ngay_bao_ca), tenNV(g.nhan_vien_id),
