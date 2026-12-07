@@ -199,7 +199,7 @@ const xacNhanTC = (r) => (r.trang_thai === 'da_duyet' ? `${tenNV(r.nguoi_duyet)}
 async function bcPhieuThang() {
   const L = LBC();
   const duyet = laDuyet();
-  const chonNV = duyet ? `<label class="f"><span>Công nhân</span><select id="l-nv"><option value="">Tất cả (theo nhóm, tổ đang chọn)</option>
+  const chonNV = duyet ? `<label class="f"><span>Công nhân</span><select id="l-nv" class="tim"><option value="">Tất cả (theo nhóm, tổ đang chọn)</option>
       ${S.dm.nv.filter((n) => n.vai_tro.includes('cong_nhan')).map((n) => `<option value="${n.id}" ${n.id === L.nv ? 'selected' : ''}>${esc(n.ma_nv)} · ${esc(n.ho_ten)}</option>`).join('')}</select></label>` : '';
   veBoLoc('thang', nap, { nhomTo: duyet, them: chonNV, ganThem: (doi) => { if ($('#l-nv')) $('#l-nv').onchange = () => { L.nv = $('#l-nv').value; doi(); }; } });
   async function nap() {

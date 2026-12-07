@@ -536,7 +536,7 @@ async function chiTietPhieu(id) {
     const d = p.dong_cong_viec.find((x) => x.id === Number(b.dataset.themNc));
     const da = d.dong_cv_nguyen_cong.map((x) => x.nguyen_cong_id);
     moModal(`<h3>Bổ sung nguyên công: ${esc(d.chi_tiet)}</h3>
-      <label class="f"><span>Nguyên công</span><select id="nc-chon">${S.dm.nc.filter((n) => n.dang_dung && !da.includes(n.id)).map((n) => `<option value="${n.id}">${esc(n.ten)}</option>`).join('')}</select></label>
+      <label class="f"><span>Nguyên công</span><select id="nc-chon" class="tim">${S.dm.nc.filter((n) => n.dang_dung && !da.includes(n.id)).map((n) => `<option value="${n.id}">${esc(n.ten)}</option>`).join('')}</select></label>
       <label class="f"><span>T/G định mức (phút, không bắt buộc)</span><input type="number" id="nc-tg" min="1"></label>
       ${!da.length ? '<div class="canh-bao small">Dòng này đang chưa có danh sách nguyên công. Sau khi thêm, công nhân chỉ chọn được các nguyên công trong danh sách.</div>' : ''}
       <div class="actions"><button class="btn chinh" id="nc-ok">Thêm</button><button class="btn" id="nc-huy">Hủy</button></div>`, (m) => {

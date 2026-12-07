@@ -15,7 +15,7 @@ const DM_NHANH = {
 };
 const chuanTen = (v) => String(v ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
 // Mở hộp thêm mục mới; trả về bản ghi vừa tạo (hoặc mục trùng tên có sẵn), null nếu hủy
-function taoNhanhDM(loai) {
+function taoNhanhDM(loai, goiY = '') {
   const c = DM_NHANH[loai];
   return new Promise((res) => {
     const el = hopChong(`<h3>Thêm ${c.ten} mới</h3>
@@ -25,7 +25,7 @@ function taoNhanhDM(loai) {
       <div class="actions"><button class="btn chinh" data-ok>Thêm và chọn</button><button class="btn" data-huy>Hủy</button></div>`);
     const xong = (r) => { el.remove(); res(r); };
     $('[data-huy]', el).onclick = () => xong(null);
-    const dau = $('input', el); if (dau) dau.focus();
+    const dau = $('input', el); if (dau) { if (goiY) dau.value = goiY; dau.focus(); }
     $$('input', el).forEach((i) => { i.onkeydown = (e) => { if (e.key === 'Enter') $('[data-ok]', el).click(); }; });
     $('[data-ok]', el).onclick = (e) => chay(e.target, async () => {
       const v = {};
@@ -55,7 +55,8 @@ function ganTaoNhanh(sel, loai, sauKhiTao) {
   sel.addEventListener('change', async (e) => {
     if (sel.value !== MOI) { sel.dataset.truoc = sel.value; return; }
     e.stopImmediatePropagation();
-    const r = await taoNhanhDM(loai);
+    const r = await taoNhanhDM(loai, sel.dataset.goiY || '');
+    delete sel.dataset.goiY;
     if (!r) { sel.value = sel.dataset.truoc; return; }
     if (!sel.querySelector(`option[value="${r.id}"]`)) sel.insertBefore(new Option((c.nhan || ((x) => x.ten))(r), r.id), sel.querySelector(`option[value="${MOI}"]`));
     sel.value = String(r.id);

@@ -53,7 +53,7 @@ function manHinhBaoCaMoi() {
   const congNhan = S.dm.nv.filter((n) => n.dang_lam && n.vai_tro.includes('cong_nhan'));
   $('#main').innerHTML = `<h1>${duyet ? 'Nhập hộ báo ca' : 'Báo ca mới'}</h1>
     <div class="card"><form id="f-bc">
-      ${duyet ? `<label class="f"><span>Công nhân</span><select id="bc-nv" required><option value="">— Chọn công nhân —</option>
+      ${duyet ? `<label class="f"><span>Công nhân</span><select id="bc-nv" class="tim" required><option value="">— Gõ tên hoặc mã nhân viên —</option>
         ${congNhan.map((n) => `<option value="${n.id}">${esc(n.ma_nv)} · ${esc(n.ho_ten)}</option>`).join('')}</select></label>` : ''}
       <div class="grid3">
         <label class="f"><span>Ngày báo ca</span><input type="date" id="bc-ngay" value="${hn}" max="${hn}" ${duyet ? '' : `min="${congNgay(hn, -lui)}"`} required></label>

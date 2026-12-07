@@ -14,8 +14,7 @@ async function moFormGiaCong(b, g, luu) {
       <div class="pick ${g ? 'hide' : ''}" id="gc-ds"></div>
       <div id="gc-dong" class="tin ${dongChon ? '' : 'hide'}"></div></label>
     <label class="f"><span>Nguyên công</span><select id="gc-nc"></select><div class="muted small" id="gc-con"></div></label>
-    <label class="f"><span>Máy</span><input type="search" id="gc-may-tim" placeholder="Gõ mã hoặc tên máy để lọc">
-      <select id="gc-may" size="5" style="min-height:120px">${S.dm.may.filter((m) => m.dang_dung || (g && m.id === g.may_id)).map((m) => `<option value="${m.id}" ${g && g.may_id === m.id ? 'selected' : ''}>${esc(m.ma_may)} · ${esc(m.ten_may)}</option>`).join('')}</select></label>
+    <label class="f"><span>Máy</span><select id="gc-may" class="tim">${g ? '' : '<option value="">— Gõ mã hoặc tên máy để tìm —</option>'}${S.dm.may.filter((m) => m.dang_dung || (g && m.id === g.may_id)).map((m) => `<option value="${m.id}" ${g && g.may_id === m.id ? 'selected' : ''}>${esc(m.ma_may)} · ${esc(m.ten_may)}</option>`).join('')}</select></label>
     <div class="grid3">
       <label class="f"><span>SL OK</span><input type="number" id="gc-ok" min="0" step="1" value="${g ? g.sl_ok : 0}" inputmode="numeric"></label>
       <label class="f"><span>SL NG</span><input type="number" id="gc-ng" min="0" step="1" value="${g ? g.sl_ng : 0}" inputmode="numeric"></label>
@@ -66,10 +65,6 @@ async function moFormGiaCong(b, g, luu) {
       veDs($('#gc-tim', m).value); veNC();
     };
     $('#gc-nc', m).onchange = hienCon;
-    $('#gc-may-tim', m).oninput = (e) => {
-      const l = e.target.value.toLowerCase();
-      $$('#gc-may option', m).forEach((o) => { o.hidden = o.value !== MOI && l && !o.textContent.toLowerCase().includes(l); });
-    };
     ganTaoNhanh($('#gc-may', m), 'may');
     const oLoi = oNgLoi($('#gc-loi', m), g?.ng_chi_tiet, () => Number($('#gc-ng', m).value || 0));
     $('#gc-ng', m).oninput = (e) => { $('#gc-bb-wrap', m).classList.toggle('hide', !(Number(e.target.value) > 0)); oLoi.doiNG(); };
@@ -103,7 +98,7 @@ async function moFormGiaCong(b, g, luu) {
 function moFormDung(b) {
   moModal(`<h3>Dừng máy / chờ việc</h3>
     <label class="f"><span>Loại</span><select id="du-loai"><option value="dung_may">Dừng máy</option><option value="cho_viec">Chờ việc</option></select></label>
-    <label class="f" id="du-may-wrap"><span>Máy</span><select id="du-may"><option value="">— Chọn máy —</option>${S.dm.may.filter((m) => m.dang_dung).map((m) => `<option value="${m.id}">${esc(m.ma_may)} · ${esc(m.ten_may)}</option>`).join('')}</select></label>
+    <label class="f" id="du-may-wrap"><span>Máy</span><select id="du-may" class="tim"><option value="">— Chọn máy —</option>${S.dm.may.filter((m) => m.dang_dung).map((m) => `<option value="${m.id}">${esc(m.ma_may)} · ${esc(m.ten_may)}</option>`).join('')}</select></label>
     <label class="f"><span>Lý do</span><select id="du-ld">${S.dm.ld.filter((l) => l.dang_dung).map((l) => `<option value="${l.id}">${esc(l.ten)}</option>`).join('')}</select></label>
     <div class="grid2"><label class="f"><span>Thời gian (phút)</span><input type="number" id="du-phut" min="1" inputmode="numeric"></label>
     <label class="f"><span>Ghi chú</span><input type="text" id="du-gc"></label></div>

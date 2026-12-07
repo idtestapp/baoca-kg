@@ -120,7 +120,7 @@ async function qtNhatKy(el) {
       <label class="f"><span>Đến ngày</span><input type="date" id="nk-den" value="${st.den}"></label>
       <label class="f"><span>Đối tượng</span><select id="nk-nhom"><option value="">Tất cả</option><option value="bao_ca">Báo ca</option><option value="phieu">Phiếu giao việc</option>
         <option value="nhan_vien">Nhân viên</option><option value="danh_muc">Cấu hình, danh mục</option><option value="ky_chot">Chốt kỳ</option></select></label>
-      <label class="f"><span>Người làm</span><select id="nk-nguoi"><option value="">Tất cả</option>${S.dm.nv.map((n) => `<option value="${n.id}">${esc(n.ma_nv)} · ${esc(n.ho_ten)}</option>`).join('')}</select></label>
+      <label class="f"><span>Người làm</span><select id="nk-nguoi" class="tim"><option value="">Tất cả</option>${S.dm.nv.map((n) => `<option value="${n.id}">${esc(n.ma_nv)} · ${esc(n.ho_ten)}</option>`).join('')}</select></label>
       <label class="f grow"><span>Tìm</span><input type="search" id="nk-tim" placeholder="Lý do, việc, tên, mã…"></label>
       <label class="o-chon"><input type="checkbox" class="chk" id="nk-ly-do" checked> Chỉ thay đổi có ghi lý do</label></div></div>
     <p class="muted small" id="nk-tt"></p><div id="nk-bang"><div class="loading">Đang tải…</div></div>
