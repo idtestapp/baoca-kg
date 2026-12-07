@@ -266,6 +266,7 @@ const ICON = {
   taiKhoan: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
   mat: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   trang: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+  lamMoi: '<path d="M20 11a8 8 0 0 0-14.6-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.6 4.5L20 16m0 4v-4h-4"/>',
 };
 const svg = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
 function datGiaoDien(t) {
@@ -278,6 +279,8 @@ function datGiaoDien(t) {
 }
 datGiaoDien(document.documentElement.dataset.theme === 'toi' ? 'toi' : 'sang');
 $('#doi-giao-dien').onclick = () => datGiaoDien(document.documentElement.dataset.theme === 'toi' ? 'sang' : 'toi');
+$('#lam-moi').innerHTML = svg('lamMoi');
+$('#lam-moi').onclick = () => lamMoi();
 
 function veNguoiDung(me) {
   const vai = me.vai_tro.map((v) => VAI_TRO[v]).join(', ');
@@ -330,8 +333,24 @@ async function capNhatSoChoDuyet() {
     const n = (a || 0) + (b || 0);
     const el = $('#nav a[data-h="#/duyet"] .dem');
     if (el) { el.textContent = n; el.classList.toggle('hide', !n); }
+    // Đang ở màn hình Duyệt mà có báo ca mới gửi lên: báo để bấm tải lại (không tự tải để khỏi mất ô đã tick)
+    if ((location.hash || '').startsWith('#/duyet') && S.soChoLucVe !== undefined && n !== S.soChoLucVe && !$('#co-moi')) {
+      $('#main').insertAdjacentHTML('afterbegin', `<div class="tin row sb" id="co-moi"><span>Danh sách chờ duyệt vừa thay đổi (${n} mục).</span><button class="btn nho chinh" id="co-moi-nap">Tải lại</button></div>`);
+      $('#co-moi-nap').onclick = () => lamMoi();
+    }
+    S.soChoMoiNhat = n;
   } catch (e) { /* bỏ qua */ }
 }
+// Nút làm mới: tải lại dữ liệu màn hình đang xem, giữ nguyên vị trí cuộn
+async function lamMoi() {
+  if (!S.me || S.me.phai_doi_mat_khau) return;
+  const nut = $('#lam-moi'), y = window.scrollY;
+  if (nut) nut.classList.add('dang-quay');
+  try { await taiDanhMuc(); await dieuHuong(); window.scrollTo(0, y); } finally { if (nut) nut.classList.remove('dang-quay'); }
+}
+// Cứ 1 phút cập nhật số chờ duyệt; quay lại app sau khi chuyển tab cũng cập nhật ngay
+setInterval(() => { if (S.me && document.visibilityState === 'visible') capNhatSoChoDuyet(); }, 60 * 1000);
+document.addEventListener('visibilitychange', () => { if (S.me && document.visibilityState === 'visible') capNhatSoChoDuyet(); });
 window.addEventListener('hashchange', () => { if (S.me && !S.me.phai_doi_mat_khau) dieuHuong(); });
 
 async function dieuHuong() {
@@ -979,10 +998,12 @@ async function xuLyYeuCau(id, chapNhan, btn) {
    DUYỆT
    ===================================================================== */
 async function manHinhDuyet() {
+  S.soChoLucVe = undefined;
   const [ds, yc] = await Promise.all([
     q(sb.from('bao_ca').select('*, bao_ca_gia_cong(*), bao_ca_dung(*)').eq('trang_thai', 'cho_duyet').order('ngay_bao_ca').order('id')),
     q(sb.from('yeu_cau_sua').select('*').eq('trang_thai', 'cho').order('id')),
   ]);
+  S.soChoLucVe = ds.length + yc.length;
   const nguong = so(S.dm.ch.nguong_gio_cong_phut);
   const theBC = (b) => {
     const t = tongBaoCa(b);

@@ -281,3 +281,7 @@ body.dang-xuat #sidebar, body.dang-xuat #nav { display: none; }
 .dong-loi input, .dong-loi select { background: var(--the); }
 .ok-chu { color: var(--luc); font-weight: 600; } .loi-chu { color: var(--do); font-weight: 600; }
 option[value="__moi"] { font-weight: 700; color: var(--nhan-chu); }
+
+.nut-icon.dang-quay svg { animation: quay .8s linear infinite; }
+@keyframes quay { to { transform: rotate(360deg); } }
+body.dang-xuat #lam-moi { display: none; }
