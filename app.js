@@ -544,7 +544,7 @@ async function manHinhBaoCa(idStr) {
   }));
   if (duyetDuoc) {
     them('<button class="btn chinh">Duyệt</button>', (btn) => chay(btn, async () => {
-      await q(sb.rpc('duyet', { p_ids: [id] })); toast('Đã duyệt'); capNhatSoChoDuyet(); dieuHuong();
+      const n = await q(sb.rpc('duyet', { p_ids: [id] })); toast(n ? 'Đã duyệt' : 'Báo ca này đã có người khác xử lý', !n); capNhatSoChoDuyet(); dieuHuong();
     }));
     them('<button class="btn do">Trả lại</button>', async (btn) => {
       const ld = await nhapLyDo('Trả lại báo ca'); if (!ld) return;
@@ -1027,7 +1027,7 @@ async function manHinhDuyet() {
       if (!ids.length) return toast('Chưa chọn báo ca nào', true);
       chay(e.target, async () => {
         const n = await q(sb.rpc('duyet', { p_ids: ids }));
-        toast(`Đã duyệt ${n} báo ca`); capNhatSoChoDuyet(); dieuHuong();
+        toast(`Đã duyệt ${n} báo ca${n < ids.length ? ` · ${ids.length - n} báo ca đã có người khác xử lý` : ''}`); capNhatSoChoDuyet(); dieuHuong();
       });
     };
   }
