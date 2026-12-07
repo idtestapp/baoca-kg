@@ -259,8 +259,25 @@ body.dang-xuat #sidebar, body.dang-xuat #nav { display: none; }
 .phieu-in .ky td { padding: 6px; font-size: 13.5px; }
 .phieu-in .cho-ky td { height: 50px; }
 
+/* Xem trước mẫu in: phủ toàn màn hình, nền xám như trang giấy */
+#vung-in { display: none; }
+body.dang-xem-in #vung-in { display: block; position: fixed; inset: 0; z-index: 70; background: #6b6f73; overflow: auto; }
+body.dang-xem-in { overflow: hidden; }
+#vung-in .thanh-in { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 10px 16px; background: var(--the); border-bottom: 1px solid var(--vien); color: var(--chu); }
+#vung-in .trang-in { padding: 18px 12px 40px; }
+#vung-in .phieu-in { width: 277mm; min-height: 190mm; margin: 0 auto 18px; padding: 8mm; border-radius: 2px; box-shadow: 0 4px 18px rgba(0, 0, 0, .35); border: 0; }
+#vung-in .phieu-in table { min-width: 0; }
+tr.dong-bam { cursor: pointer; }
+tr.dong-bam:hover td { background: var(--nhan-nhat); }
+
 @media print {
   @page { size: A4 landscape; margin: 7mm; }
+  body.dang-xem-in { overflow: visible !important; }
+  body.dang-xem-in > *:not(#vung-in) { display: none !important; }
+  body.dang-xem-in #vung-in { position: static; overflow: visible; background: #fff; display: block; }
+  #vung-in .trang-in { padding: 0; }
+  #vung-in .phieu-in { width: auto; min-height: 0; margin: 0; padding: 0; box-shadow: none; }
   :root, [data-theme] { --nen: #fff; --the: #fff; --the-2: #f4f4f4; --vien: #bbb; --vien-dam: #888; --chu: #000; --mo: #444; --nhan: #2f8f74; --nhan-chu: #1f6a54; --nhan-nhat: #e2efe6; --xam-nhat: #e5e5e5; }
   body { background: #fff !important; padding: 0 !important; font-size: 12px; }
   #sidebar, #topbar, #nav, #toast, #modal-root, .khong-in, .thanh-duoi { display: none !important; }
@@ -285,3 +302,4 @@ option[value="__moi"] { font-weight: 700; color: var(--nhan-chu); }
 .nut-icon.dang-quay svg { animation: quay .8s linear infinite; }
 @keyframes quay { to { transform: rotate(360deg); } }
 body.dang-xuat #lam-moi { display: none; }
+.o-so b span { display: inline; font-size: inherit; }
