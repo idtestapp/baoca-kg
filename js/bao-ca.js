@@ -124,7 +124,8 @@ async function manHinhBaoCa(idStr) {
     return `<div class="card line ${g.sl_ng ? 'ng' : ''}">
       <div class="row sb"><b>${esc(d.chi_tiet || '')}</b><span class="muted">${esc(d.phieu_giao_viec?.so_phieu || '')}</span></div>
       <div class="muted small">${esc(d.ten_san_pham || '')}</div>
-      <div class="row" style="margin-top:4px"><span>${esc(tenNC(g.nguyen_cong_id))}</span><span class="muted">·</span><span>${esc(tenMay(g.may_id))}</span></div>
+      <div class="dong-nc-may"><span class="nhan-nho">Nguyên công</span> <b>${esc(tenNC(g.nguyen_cong_id))}</b></div>
+      <div class="dong-nc-may"><span class="nhan-nho">Máy</span> ${esc(tenMay(g.may_id))}</div>
       <div class="tong" style="margin-top:4px"><span>OK <b>${g.sl_ok}</b></span><span>NG <b>${g.sl_ng}</b></span>
         <span><b>${g.phut_may}</b> phút</span>${g.so_bien_ban ? `<span class="muted">BB: ${esc(g.so_bien_ban)}</span>` : ''}
         ${!g.sl_ok && !g.sl_ng ? '<span class="badge">Gia công dở</span>' : ''}</div>
@@ -152,7 +153,7 @@ async function manHinhBaoCa(idStr) {
     </div>
     <div class="card"><div class="tong"><span>OK <b>${fmtSo(t.ok)}</b></span><span>NG <b>${fmtSo(t.ng)}</b></span>
       <span>Phút máy <b>${fmtSo(t.phut)}</b></span><span>Giờ công <b>${fmtSo(b.gio_cong_phut)}</b></span>
-      <span>Hệ số đứng máy <b>${t.heSo.toFixed(2)}</b></span>${t.dung ? `<span>Dừng/chờ <b>${fmtSo(t.dung)}</b> phút</span>` : ''}</div></div>
+      <span>Hệ số đứng máy <b>${t.heSo.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b></span>${t.dung ? `<span>Dừng/chờ <b>${fmtSo(t.dung)}</b> phút</span>` : ''}</div></div>
     <h2>Gia công (${b.bao_ca_gia_cong.length} dòng)</h2>
     ${dongGC || '<div class="card muted">Chưa có dòng gia công.</div>'}
     ${suaDuoc ? '<button class="btn full" id="them-gc">+ Thêm dòng gia công</button>' : ''}

@@ -451,3 +451,7 @@ body.dang-mo-nct { overflow: hidden; }
 .nk-bang td.nk-cu { background: var(--do-nhat); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--do) 50%, transparent); }
 .nk-bang td.nk-moi { background: var(--luc-nhat); font-weight: 600; }
 .nk-con { font-size: 12.5px; margin: 2px 0; } .nk-con th, .nk-con td { padding: 3px 6px; }
+
+/* Thẻ dòng gia công: nguyên công và máy mỗi thứ một dòng, có nhãn nhỏ */
+.dong-nc-may { margin-top: 4px; font-size: 15px; line-height: 1.35; }
+.nhan-nho { display: inline-block; min-width: 86px; font-size: 12px; color: var(--mo); }

@@ -17,7 +17,7 @@ async function manHinhDuyet() {
     const tuNhap = b.nguoi_nhap_ho === S.me.id || b.nhan_vien_id === S.me.id;
     const canh = [];
     if (t.ng) canh.push(`NG ${t.ng}`);
-    if (t.heSo > 3) canh.push(`hệ số đứng máy ${t.heSo.toFixed(1)}`);
+    if (t.heSo > 3) canh.push(`hệ số đứng máy ${t.heSo.toLocaleString('vi-VN', { maximumFractionDigits: 1 })}`);
     if (nguong && b.gio_cong_phut > nguong) canh.push('giờ công vượt ngưỡng');
     if (!t.dong) canh.push('không có dòng gia công');
     return `<div class="card ${canh.length ? 'line ng' : ''}"><div class="row">
