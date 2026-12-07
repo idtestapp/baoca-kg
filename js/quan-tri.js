@@ -322,9 +322,4 @@ async function qtChotKy(el) {
   $('#ck-mo').onclick = async (e) => { const ld = await nhapLyDo('Mở khóa tháng ' + $('#ck-thang').value); if (ld) chay(e.target, async () => { await q(sb.rpc('mo_khoa_ky', { p_thang: thang(), p_ly_do: ld })); toast('Đã mở khóa'); dieuHuong(); }); };
 }
 
-async function qtNhatKy(el) {
-  const ds = await q(sb.from('nhat_ky_sua').select('*').neq('bang', 'nhat_ky_sua').not('ly_do', 'is', null).order('id', { ascending: false }).limit(200));
-  el.innerHTML = `<p class="muted small">200 thay đổi có lý do gần nhất (sửa, trả lại, hủy duyệt, yêu cầu sửa, mở khóa…).</p>
-    <div class="scroll"><table class="t"><tr><th>Thời điểm</th><th>Người</th><th>Bảng</th><th>Hành động</th><th>Lý do</th></tr>
-    ${ds.map((x) => `<tr><td class="small">${gioVN(x.thoi_diem)}</td><td>${esc(tenNV(x.nguoi))}</td><td class="small">${esc(x.bang)} #${esc(x.ban_ghi_id)}</td><td>${esc(x.hanh_dong)}</td><td class="small">${esc(x.ly_do)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Chưa có.</td></tr>'}</table></div>`;
-}
+// qtNhatKy: xem js/nhat-ky.js

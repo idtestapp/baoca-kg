@@ -118,6 +118,10 @@ async function manHinhBaoCao(k) {
   const f = { 'phieu-thang': bcPhieuThang, 'tong-hop-cn': bcTongHopCN, 'kiem-tra': bcKiemTra, ngay: bcNgay, 'tien-do': bcTienDo, ng: bcNG,
     may: bcMay, dung: bcDung, nhom: bcNhom, 'nguyen-cong': bcNguyenCong, 'tra-cuu': bcTraCuu }[k];
   await f();
+  // Quay lại từ báo ca/phiếu đã mở trong ngăn chi tiết: mở lại ngăn ở đúng trạng thái cũ
+  const cu = S.nctCu;
+  S.nctCu = null;
+  if (cu && cu.hash === location.hash && Date.now() - cu.luc < 15 * 60e3) moChiTiet({ ...cu.o, _st: cu.st });
 }
 
 function menuBaoCao() {
@@ -285,7 +289,7 @@ async function bcTongHopCN() {
       const b = bc.filter((r) => r.nhan_vien_id === id), bd = b.filter((r) => r.trang_thai === 'da_duyet');
       const g = gc.filter((r) => r.nhan_vien_id === id && r.trang_thai === 'da_duyet');
       const d = dung.filter((r) => r.nhan_vien_id === id && r.trang_thai === 'da_duyet');
-      return { ma: n.ma_nv, ten: n.ho_ten, nhom: tenNhom(x.nhom_id), to: tenTo(x.to_id), hs: x.he_so ? Number(x.he_so) : null,
+      return { id, ma: n.ma_nv, ten: n.ho_ten, nhom: tenNhom(x.nhom_id), to: tenTo(x.to_id), hs: x.he_so ? Number(x.he_so) : null,
         ngay: bd.length, cong: bd.reduce((s, r) => s + r.gio_cong_phut, 0), may: g.reduce((s, r) => s + r.phut_may, 0),
         ok: g.reduce((s, r) => s + r.sl_ok, 0), ng: g.reduce((s, r) => s + r.sl_ng, 0), dung: d.reduce((s, r) => s + r.phut, 0), cho: b.length - bd.length };
     }).sort((a, b) => a.ma.localeCompare(b.ma));
@@ -298,8 +302,10 @@ async function bcTongHopCN() {
       { t: 'Chưa duyệt', k: 'cho', n: true, h: (r) => (r.cho ? `<span class="badge cho_duyet">${r.cho}</span>` : '') },
     ];
     const t = (k) => dong.reduce((s, r) => s + so(r[k]), 0);
-    $('#bc-nd').innerHTML = `${t('cho') ? `<div class="canh-bao small">Còn ${t('cho')} báo ca chưa duyệt trong tháng; số liệu bên dưới chưa tính các báo ca này.</div>` : ''}<div id="bc-bang"></div>`;
-    veBang($('#bc-bang'), cot, dong, { tong: { ngay: fmtSo(t('ngay')), cong: fmtGio(t('cong')), may: fmtGio(t('may')), ok: fmtSo(t('ok')), ng: fmtSo(t('ng')), dung: fmtGio(t('dung')), cho: fmtSo(t('cho')) } });
+    $('#bc-nd').innerHTML = `${t('cho') ? `<div class="canh-bao small">Còn ${t('cho')} báo ca chưa duyệt trong tháng; số liệu bên dưới chưa tính các báo ca này.</div>` : ''}<p class="muted small goi-y-bam">Bấm vào một dòng để xem chi tiết.</p><div id="bc-bang"></div>`;
+    veBang($('#bc-bang'), cot, dong, { tong: { ngay: fmtSo(t('ngay')), cong: fmtGio(t('cong')), may: fmtGio(t('may')), ok: fmtSo(t('ok')), ng: fmtSo(t('ng')), dung: fmtGio(t('dung')), cho: fmtSo(t('cho')) },
+      moDong: (r) => moChiTiet({ tieu: `${r.ma} · ${r.ten}`, phu: `Tháng ${L.thang.slice(5)}/${L.thang.slice(0, 4)} · gia công, dừng/chờ: báo ca đã duyệt; tab Báo ca: mọi trạng thái`, gop: 'ngay',
+        gc: gc.filter((g) => g.nhan_vien_id === r.id && g.trang_thai === 'da_duyet'), dung: dung.filter((d) => d.nhan_vien_id === r.id && d.trang_thai === 'da_duyet'), bc: bc.filter((b) => b.nhan_vien_id === r.id) }) });
     S.xuatExcel = () => taiExcel(`Tong_hop_thang_${L.thang}.xlsx`, [{ ten: 'Tong hop ' + L.thang, rows: rowsExcel(cot, dong), cols: [8, 24, 22, 16, 6, 10, 10, 10, 8, 8, 12, 10] }]);
   }
   await nap();
@@ -323,7 +329,7 @@ async function bcNgay() {
     const theoCa = S.dm.ca.map((c) => {
       const b = bcL.filter((x) => x.ca_id === c.id), ids = new Set(b.map((x) => x.id));
       const g = gcL.filter((x) => ids.has(x.bao_ca_id)), d = dL.filter((x) => ids.has(x.bao_ca_id));
-      return { ca: c.ten, nguoi: b.length, ok: tong(g, 'sl_ok'), ng: tong(g, 'sl_ng'), may: tong(g, 'phut_may'), dung: tong(d, 'phut') };
+      return { caId: c.id, ca: c.ten, nguoi: b.length, ok: tong(g, 'sl_ok'), ng: tong(g, 'sl_ng'), may: tong(g, 'phut_may'), dung: tong(d, 'phut') };
     }).filter((r) => r.nguoi);
     const ngDs = gcL.filter((g) => g.sl_ng > 0);
     $('#bc-nd').innerHTML = `<div class="the-so">
@@ -335,22 +341,25 @@ async function bcNgay() {
         <div class="o-so"><span>Giờ máy</span><b>${fmtGio(tong(gcL, 'phut_may'))}</b></div>
         <div class="o-so"><span>Dừng/chờ (giờ)</span><b>${fmtGio(tong(dL, 'phut'))}</b></div></div>
       <p class="muted small">Ngày ${ngayVN(ngay)} · tính cả báo ca chưa duyệt.</p>
-      <h2>Theo ca</h2><div id="b-ca"></div>
+      <div class="row" style="justify-content:space-between;align-items:flex-end"><h2>Theo ca</h2><button class="btn nho" id="b-tat-ca">Xem toàn bộ chi tiết trong ngày</button></div><div id="b-ca"></div>
       <h2>Chưa báo ca (${chuaBao.length})</h2>
       <div class="card">${chuaBao.map((n) => `<span class="the-ten">${esc(n.ma_nv)} · ${esc(n.ho_ten)}</span>`).join('') || '<span class="muted">Tất cả LĐ đã báo ca.</span>'}</div>
       <h2>NG trong ngày (${ngDs.length})</h2><div id="b-ng"></div>
       <h2>Dừng máy, chờ việc (${dL.length})</h2><div id="b-dung"></div>`;
     const cotCa = [{ t: 'Ca', k: 'ca' }, { t: 'Số người', k: 'nguoi', n: true }, { t: 'OK', k: 'ok', n: true }, { t: 'NG', k: 'ng', n: true },
       { t: 'Giờ máy', k: 'may', n: true, h: (r) => fmtGio(r.may), x: (r) => r.may / 60 }, { t: 'Dừng/chờ (giờ)', k: 'dung', n: true, h: (r) => fmtGio(r.dung), x: (r) => r.dung / 60 }];
-    veBang($('#b-ca'), cotCa, theoCa, { rong: 'Chưa có báo ca nào.' });
+    const ctNgay = (tieu, locCa) => moChiTiet({ tieu, phu: `Ngày ${ngayVN(ngay)} · mọi trạng thái báo ca`, gop: 'cong_nhan',
+      gc: gcL.filter((g) => !locCa || g.ca_id === locCa), dung: dL.filter((d) => !locCa || d.ca_id === locCa), bc: bcL.filter((b) => !locCa || b.ca_id === locCa) });
+    veBang($('#b-ca'), cotCa, theoCa, { rong: 'Chưa có báo ca nào.', moDong: (r) => ctNgay(`Ca ${r.ca}`, r.caId) });
+    $('#b-tat-ca').onclick = () => ctNgay('Toàn bộ ngày ' + ngayVN(ngay));
     const cotNG = [{ t: 'Công nhân', k: 'nhan_vien_id', v: (r) => tenNV(r.nhan_vien_id) }, { t: 'Sản phẩm', k: 'ten_san_pham' }, { t: 'Chi tiết', k: 'chi_tiet' },
       { t: 'Nguyên công', k: 'ten_nguyen_cong' }, { t: 'Máy', k: 'ma_may' }, { t: 'OK', k: 'sl_ok', n: true }, { t: 'NG', k: 'sl_ng', n: true },
       { t: 'Nguyên nhân lỗi', k: 'ng_chi_tiet', v: (r) => fmtNgCT(r.ng_chi_tiet) }, { t: 'Số biên bản', k: 'so_bien_ban' },
       { t: 'Trạng thái', k: 'trang_thai', v: (r) => TRANG_THAI[r.trang_thai], h: (r) => badge(r.trang_thai) }];
-    veBang($('#b-ng'), cotNG, ngDs, { rong: 'Không có NG.' });
+    veBang($('#b-ng'), cotNG, ngDs, { rong: 'Không có NG.', moDong: (r) => { location.hash = '#/bao-ca/' + r.bao_ca_id; } });
     const cotD = [{ t: 'Công nhân', k: 'nhan_vien_id', v: (r) => tenNV(r.nhan_vien_id) }, { t: 'Loại', k: 'loai', v: (r) => (r.loai === 'dung_may' ? 'Dừng máy' : 'Chờ việc') },
       { t: 'Máy', k: 'ma_may' }, { t: 'Lý do', k: 'ly_do' }, { t: 'Ghi chú', k: 'ghi_chu' }, { t: 'Phút', k: 'phut', n: true }];
-    veBang($('#b-dung'), cotD, dL, { rong: 'Không có.' });
+    veBang($('#b-dung'), cotD, dL, { rong: 'Không có.', moDong: (r) => { location.hash = '#/bao-ca/' + r.bao_ca_id; } });
     S.xuatExcel = () => taiExcel(`Bao_cao_ngay_${ngay}.xlsx`, [{ ten: 'Theo ca', rows: rowsExcel(cotCa, theoCa) },
       { ten: 'Chua bao ca', rows: [['Mã NV', 'Họ tên', 'Nhóm'], ...chuaBao.map((n) => [n.ma_nv, n.ho_ten, tenNhom((mapNV[n.id] || {}).nhom_id)])] },
       { ten: 'NG', rows: rowsExcel(cotNG, ngDs) }, { ten: 'Dung may cho viec', rows: rowsExcel(cotD, dL) }]);
@@ -372,9 +381,9 @@ async function bcTienDo() {
   const tatCa = dongs.flatMap((d) => {
     const r = td.filter((x) => x.dong_cv_id === d.id);
     const thuTu = (ncId) => (d.dong_cv_nguyen_cong.find((x) => x.nguyen_cong_id === ncId) || {}).thu_tu ?? 99;
-    const base = { phieu: d.p.so_phieu, lenh: d.p.so_lenh_kh || '', han: d.p.tien_do_hoan_thanh, khan: d.p.uu_tien === 'khan_cap', sp: d.ten_san_pham, ct: d.chi_tiet, pid: d.p.id };
+    const base = { did: d.id, phieu: d.p.so_phieu, lenh: d.p.so_lenh_kh || '', han: d.p.tien_do_hoan_thanh, khan: d.p.uu_tien === 'khan_cap', sp: d.ten_san_pham, ct: d.chi_tiet, pid: d.p.id };
     if (!r.length) return [{ ...base, nc: 'Chưa có báo ca', tt: 0, sl: d.sl_giao, ok: 0, ng: 0, cho: 0, con: d.sl_giao }];
-    return r.sort((a, b) => thuTu(a.nguyen_cong_id) - thuTu(b.nguyen_cong_id)).map((x) => ({ ...base, nc: tenNC(x.nguyen_cong_id), tt: thuTu(x.nguyen_cong_id),
+    return r.sort((a, b) => thuTu(a.nguyen_cong_id) - thuTu(b.nguyen_cong_id)).map((x) => ({ ...base, ncId: x.nguyen_cong_id, nc: tenNC(x.nguyen_cong_id), tt: thuTu(x.nguyen_cong_id),
       sl: x.sl_giao, ok: so(x.ok_duyet), ng: so(x.ng_duyet), cho: so(x.dang_cho), con: so(x.con_lai) }));
   }).sort((a, b) => b.khan - a.khan || (a.han || '9').localeCompare(b.han || '9') || a.phieu.localeCompare(b.phieu) || a.tt - b.tt);
   const cot = [
@@ -392,8 +401,14 @@ async function bcTienDo() {
     const soPhieu = new Set(dong.map((r) => r.phieu)).size, tre = new Set(dong.filter((r) => r.han && r.han < hn).map((r) => r.phieu)).size;
     $('#bc-nd').innerHTML = `<div class="the-so"><div class="o-so"><span>Phiếu đang mở</span><b>${ds.length}</b></div>
         <div class="o-so"><span>Phiếu đang hiện</span><b>${soPhieu}</b></div><div class="o-so ${tre ? 'xau' : ''}"><span>Phiếu quá hạn</span><b>${tre}</b></div>
-        <div class="o-so"><span>Còn lại (tổng SL)</span><b>${fmtSo(dong.reduce((s, r) => s + r.con, 0))}</b></div></div><div id="bc-bang"></div>`;
-    veBang($('#bc-bang'), cot, dong, { rong: 'Không có việc phù hợp.' });
+        <div class="o-so"><span>Còn lại (tổng SL)</span><b>${fmtSo(dong.reduce((s, r) => s + r.con, 0))}</b></div></div><p class="muted small goi-y-bam">Bấm vào một dòng để xem từng lần báo ca của việc đó để xem chi tiết.</p><div id="bc-bang"></div>`;
+    veBang($('#bc-bang'), cot, dong, { rong: 'Không có việc phù hợp.', moDong: async (r) => {
+      let x = sb.from('v_gia_cong').select('*').eq('dong_cv_id', r.did);
+      if (r.ncId) x = x.eq('nguyen_cong_id', r.ncId);
+      const gc = await q(x.order('ngay_bao_ca').order('id'));
+      if (!gc.length) { toast('Chưa có báo ca nào cho việc này'); return; }
+      moChiTiet({ tieu: `${r.phieu} · ${r.ct}${r.ncId ? ' · ' + r.nc : ''}`, phu: `${r.sp} · SL giao ${fmtSo(r.sl)} · mọi trạng thái báo ca, từ trước đến nay`, gop: '', gc });
+    } });
     S.xuatExcel = () => taiExcel(`Tien_do_phieu_${hn}.xlsx`, [{ ten: 'Tien do', rows: rowsExcel(cot, dong), cols: [14, 11, 40, 18, 8, 8, 8, 9, 8, 8] }]);
   };
   $('#l-tim').oninput = (e) => { st.tim = e.target.value; ve(); };
@@ -426,7 +441,8 @@ async function bcNG() {
       cong_nhan: (g) => `${maNV(g.nhan_vien_id)} · ${tenNV(g.nhan_vien_id)}`, ngay: (g) => g.ngay_bao_ca }[L.theoNG];
     const m = new Map();
     if (L.theoNG !== 'nguyen_nhan') gc.forEach((g) => {
-      const k = khoa(g); const x = m.get(k) || { ten: k, ok: 0, ng: 0, bb: new Set(), loi: new Map() };
+      const k = khoa(g); const x = m.get(k) || { ten: k, ok: 0, ng: 0, bb: new Set(), loi: new Map(), rows: [] };
+      x.rows.push(g);
       x.ok += g.sl_ok; x.ng += g.sl_ng; if (g.so_bien_ban) x.bb.add(g.so_bien_ban);
       loiCua(g).forEach((l) => { const t = l.loi_id ? tenLoi(l.loi_id) : 'Chưa ghi'; x.loi.set(t, (x.loi.get(t) || 0) + l.sl); });
       m.set(k, x);
@@ -438,7 +454,8 @@ async function bcNG() {
     gc.filter((g) => g.sl_ng > 0).forEach((g) => {
       (g.ng_chi_tiet && g.ng_chi_tiet.length ? g.ng_chi_tiet : [{ loi_id: null, sl: g.sl_ng }]).forEach((x) => {
         const k = x.loi_id ? tenLoi(x.loi_id) : 'Chưa ghi nguyên nhân';
-        const o = mL.get(k) || { ten: k, lan: 0, ng: 0, ct: new Map(), nc: new Map() };
+        const o = mL.get(k) || { ten: k, loiId: x.loi_id ?? null, lan: 0, ng: 0, ct: new Map(), nc: new Map(), rows: [] };
+        o.rows.push(g);
         o.lan++; o.ng += x.sl;
         o.ct.set(g.chi_tiet, (o.ct.get(g.chi_tiet) || 0) + x.sl); o.nc.set(g.ten_nguyen_cong, (o.nc.get(g.ten_nguyen_cong) || 0) + x.sl);
         mL.set(k, o);
@@ -460,11 +477,16 @@ async function bcNG() {
       ${L.theoNG === 'nguyen_nhan' ? '' : '<h2>NG theo nguyên nhân lỗi</h2><div id="b0"></div>'}
       <h2>NG theo ${THEO_NG[L.theoNG].toLowerCase()}</h2><div id="b1"></div>
       <h2>NG chưa giao bù (mọi thời điểm)</h2><div id="b2"></div>`;
-    if ($('#b0')) veBang($('#b0'), cotLoi, theoLoi, { rong: 'Không có NG trong kỳ.' });
-    veBang($('#b1'), cot, dongBang, { rong: 'Không có NG trong kỳ.' });
+    const ctLoi = (r) => moChiTiet({ tieu: `NG: ${r.ten}`, phu: `${kyChu()} · báo ca đã duyệt`, gop: 'chi_tiet', gc: r.rows });
+    const ctNhom = (r) => moChiTiet({ tieu: `${THEO_NG[L.theoNG]}: ${L.theoNG === 'ngay' ? ngayVN(r.ten) : r.ten}`, phu: `${kyChu()} · báo ca đã duyệt · gồm cả dòng chỉ có OK`, gop: 'loi', gc: r.rows });
+    if ($('#b0')) veBang($('#b0'), cotLoi, theoLoi, { rong: 'Không có NG trong kỳ.', moDong: ctLoi });
+    veBang($('#b1'), cot, dongBang, { rong: 'Không có NG trong kỳ.', moDong: L.theoNG === 'nguyen_nhan' ? ctLoi : ctNhom });
     const cotBu = [{ t: 'Chi tiết', k: 'ct', h: (r) => `${esc(r.ct)}<div class="muted small">${esc(r.sp)}</div>` }, { t: 'Phiếu', k: 'phieu' }, { t: 'NG đã duyệt', k: 'ng_duyet', n: true },
       { t: 'Đã giao bù', k: 'da_giao_bu', n: true }, { t: 'Còn phải bù', k: 'con_phai_bu', n: true, h: (r) => `<b>${fmtSo(r.con_phai_bu)}</b>` }];
-    veBang($('#b2'), cotBu, buDs, { rong: 'Không còn NG nào chưa giao bù.' });
+    veBang($('#b2'), cotBu, buDs, { rong: 'Không còn NG nào chưa giao bù.', moDong: async (r) => {
+      const gcBu = (await q(sb.from('v_gia_cong').select('*').eq('dong_cv_id', r.dong_cv_id).gt('sl_ng', 0).order('ngay_bao_ca'))).filter((g) => g.trang_thai === 'da_duyet');
+      moChiTiet({ tieu: `NG chưa giao bù: ${r.ct}`, phu: `${r.sp} · phiếu ${r.phieu} · còn phải bù ${fmtSo(r.con_phai_bu)}`, gop: '', gc: gcBu });
+    } });
     S.xuatExcel = () => taiExcel(`NG_${tenFileKy()}.xlsx`, [{ ten: 'Theo nguyen nhan loi', rows: rowsExcel(cotLoi, theoLoi) }, ...(L.theoNG === 'nguyen_nhan' ? [] : [{ ten: 'NG theo ' + THEO_NG[L.theoNG], rows: rowsExcel(cot, dong) }]),
       { ten: 'NG chua giao bu', rows: rowsExcel(cotBu, buDs) },
       { ten: 'Chi tiet NG', rows: [['Ngày', 'Công nhân', 'Sản phẩm', 'Chi tiết', 'Nguyên công', 'Máy', 'OK', 'NG', 'Nguyên nhân lỗi', 'Số lượng', 'Số biên bản', 'Số phiếu'],
@@ -488,7 +510,7 @@ async function bcMay() {
     const dong = S.dm.may.filter((m) => (m.dang_dung || gc.some((g) => g.may_id === m.id)) && (!L.nhom || String(m.nhom_id || '') === L.nhom)).map((m) => {
       const g = gc.filter((x) => x.may_id === m.id), d = dung.filter((x) => x.may_id === m.id);
       const chay = g.reduce((s, x) => s + x.phut_may, 0);
-      return { ma: m.ma_may, ten: m.ten_may, nhom: tenNhom(m.nhom_id), ngay: new Set(g.map((x) => x.ngay_bao_ca)).size, chay, dung: d.reduce((s, x) => s + x.phut, 0),
+      return { id: m.id, ma: m.ma_may, ten: m.ten_may, nhom: tenNhom(m.nhom_id), ngay: new Set(g.map((x) => x.ngay_bao_ca)).size, chay, dung: d.reduce((s, x) => s + x.phut, 0),
         ok: g.reduce((s, x) => s + x.sl_ok, 0), tl: chay / (soNgay * nguong) };
     }).sort((a, b) => b.tl - a.tl);
     const khongChay = dong.filter((r) => !r.chay).length;
@@ -497,8 +519,9 @@ async function bcMay() {
       { t: 'OK', k: 'ok', n: true }, { t: 'Tỷ lệ sử dụng', k: 'tl', n: true, h: (r) => `${fmtPT(r.tl)}${thanh(r.tl)}`, x: (r) => r.tl }];
     $('#bc-nd').innerHTML = `<div class="the-so"><div class="o-so"><span>Số máy</span><b>${dong.length}</b></div><div class="o-so ${khongChay ? 'xau' : ''}"><span>Máy không chạy trong kỳ</span><b>${khongChay}</b></div>
         <div class="o-so"><span>Tổng giờ chạy</span><b>${fmtGio(dong.reduce((s, r) => s + r.chay, 0))}</b></div><div class="o-so"><span>Tổng giờ dừng</span><b>${fmtGio(dong.reduce((s, r) => s + r.dung, 0))}</b></div></div>
-      <p class="muted small">${kyChu()} · ${soNgay} ngày × ${fmtSo(nguong)} phút (ngưỡng giờ làm việc/ngày) = 100%. Chỉ tính báo ca đã duyệt. Lọc nhóm theo nhóm gắn với máy.</p><div id="bc-bang"></div>`;
-    veBang($('#bc-bang'), cot, dong);
+      <p class="muted small">${kyChu()} · ${soNgay} ngày × ${fmtSo(nguong)} phút (ngưỡng giờ làm việc/ngày) = 100%. Chỉ tính báo ca đã duyệt. Lọc nhóm theo nhóm gắn với máy. Bấm một máy để xem mọi việc đã làm trên máy đó.</p><div id="bc-bang"></div>`;
+    veBang($('#bc-bang'), cot, dong, { moDong: (r) => moChiTiet({ tieu: `Máy ${r.ma} · ${r.ten}`, phu: `${kyChu()} · báo ca đã duyệt`, gop: 'ngay',
+      gc: gc.filter((g) => g.may_id === r.id), dung: dung.filter((d) => d.may_id === r.id) }) });
     S.xuatExcel = () => taiExcel(`Su_dung_may_${tenFileKy()}.xlsx`, [{ ten: 'Su dung may', rows: rowsExcel(cot, dong), cols: [12, 28, 20, 10, 10, 10, 8, 12] }]);
   }
   await nap();
@@ -514,7 +537,7 @@ async function bcDung() {
     const ds = dAll.filter((d) => d.trang_thai === 'da_duyet' && hopNhomTo(d.nhan_vien_id, mapNV));
     const tong = ds.reduce((s, d) => s + d.phut, 0);
     const m = new Map();
-    ds.forEach((d) => { const x = m.get(d.ly_do) || { ly: d.ly_do, lan: 0, may: 0, cho: 0 }; x.lan++; if (d.loai === 'dung_may') x.may += d.phut; else x.cho += d.phut; m.set(d.ly_do, x); });
+    ds.forEach((d) => { const x = m.get(d.ly_do) || { ly: d.ly_do, lan: 0, may: 0, cho: 0, rows: [] }; x.rows.push(d); x.lan++; if (d.loai === 'dung_may') x.may += d.phut; else x.cho += d.phut; m.set(d.ly_do, x); });
     const dong = [...m.values()].map((x) => ({ ...x, tong: x.may + x.cho, tl: tong ? (x.may + x.cho) / tong : 0 })).sort((a, b) => b.tong - a.tong);
     const cot = [{ t: 'Lý do', k: 'ly' }, { t: 'Số lần', k: 'lan', n: true }, { t: 'Dừng máy (phút)', k: 'may', n: true }, { t: 'Chờ việc (phút)', k: 'cho', n: true },
       { t: 'Tổng (giờ)', k: 'tong', n: true, h: (r) => `<b>${fmtGio(r.tong)}</b>`, x: (r) => r.tong / 60 }, { t: 'Tỷ trọng', k: 'tl', n: true, h: (r) => `${fmtPT(r.tl)}${thanh(r.tl, 'vang')}`, x: (r) => r.tl }];
@@ -523,8 +546,8 @@ async function bcDung() {
     $('#bc-nd').innerHTML = `<div class="the-so"><div class="o-so"><span>Tổng thời gian mất</span><b>${fmtGio(tong)} giờ</b></div><div class="o-so"><span>Số lần</span><b>${ds.length}</b></div>
         <div class="o-so"><span>Lý do nhiều nhất</span><b>${esc(dong[0]?.ly || '—')}</b></div></div>
       <p class="muted small">${kyChu()} · chỉ tính báo ca đã duyệt.</p><h2>Theo lý do</h2><div id="b1"></div><h2>Chi tiết</h2><div id="b2"></div>`;
-    veBang($('#b1'), cot, dong);
-    veBang($('#b2'), cotCT, ds);
+    veBang($('#b1'), cot, dong, { moDong: (r) => moChiTiet({ tieu: `Lý do: ${r.ly}`, phu: `${kyChu()} · báo ca đã duyệt`, gop: 'cong_nhan', dung: r.rows }) });
+    veBang($('#b2'), cotCT, ds, { moDong: (r) => { location.hash = '#/bao-ca/' + r.bao_ca_id; } });
     S.xuatExcel = () => taiExcel(`Dung_may_${tenFileKy()}.xlsx`, [{ ten: 'Theo ly do', rows: rowsExcel(cot, dong) }, { ten: 'Chi tiet', rows: rowsExcel(cotCT, ds) }]);
   }
   await nap();
@@ -542,10 +565,10 @@ async function bcNhom() {
     const [bc, gc, dung, gcTr, mapNV] = await Promise.all([layBC(L.tu, L.den), layGC(L.tu, L.den), layDung(L.tu, L.den), layGC(tuTr, denTr), nhomTaiNgay(L.den)]);
     const ten = (id) => { const x = mapNV[id] || {}; return L.mucNhom === 'to' ? tenTo(x.to_id) || 'Chưa xếp tổ' : tenNhom(x.nhom_id) || 'Chưa xếp nhóm'; };
     const m = new Map();
-    const lay = (k) => { if (!m.has(k)) m.set(k, { ten: k, nguoi: new Set(), cong: 0, may: 0, ok: 0, ng: 0, dung: 0, mayTr: 0 }); return m.get(k); };
-    bc.filter((b) => b.trang_thai === 'da_duyet').forEach((b) => { const x = lay(ten(b.nhan_vien_id)); x.nguoi.add(b.nhan_vien_id); x.cong += b.gio_cong_phut; });
-    gc.filter((g) => g.trang_thai === 'da_duyet').forEach((g) => { const x = lay(ten(g.nhan_vien_id)); x.may += g.phut_may; x.ok += g.sl_ok; x.ng += g.sl_ng; });
-    dung.filter((d) => d.trang_thai === 'da_duyet').forEach((d) => { lay(ten(d.nhan_vien_id)).dung += d.phut; });
+    const lay = (k) => { if (!m.has(k)) m.set(k, { ten: k, nguoi: new Set(), cong: 0, may: 0, ok: 0, ng: 0, dung: 0, mayTr: 0, rGc: [], rDung: [], rBc: [] }); return m.get(k); };
+    bc.filter((b) => b.trang_thai === 'da_duyet').forEach((b) => { const x = lay(ten(b.nhan_vien_id)); x.nguoi.add(b.nhan_vien_id); x.cong += b.gio_cong_phut; x.rBc.push(b); });
+    gc.filter((g) => g.trang_thai === 'da_duyet').forEach((g) => { const x = lay(ten(g.nhan_vien_id)); x.may += g.phut_may; x.ok += g.sl_ok; x.ng += g.sl_ng; x.rGc.push(g); });
+    dung.filter((d) => d.trang_thai === 'da_duyet').forEach((d) => { const x = lay(ten(d.nhan_vien_id)); x.dung += d.phut; x.rDung.push(d); });
     gcTr.filter((g) => g.trang_thai === 'da_duyet').forEach((g) => { lay(ten(g.nhan_vien_id)).mayTr += g.phut_may; });
     const dong = [...m.values()].map((x) => ({ ...x, nguoi: x.nguoi.size, tl: x.ok + x.ng ? x.ng / (x.ok + x.ng) : 0, doi: x.mayTr ? (x.may - x.mayTr) / x.mayTr : null })).sort((a, b) => b.may - a.may);
     const cot = [{ t: L.mucNhom === 'to' ? 'Tổ' : 'Nhóm', k: 'ten' }, { t: 'Số người', k: 'nguoi', n: true },
@@ -556,7 +579,8 @@ async function bcNhom() {
       { t: 'Thay đổi', k: 'doi', n: true, h: (r) => (r.doi === null ? '' : `<span style="color:var(--${r.doi < 0 ? 'do' : 'luc'})">${r.doi > 0 ? '+' : ''}${fmtPT(r.doi)}</span>`), x: (r) => r.doi ?? '' }];
     $('#bc-nd').innerHTML = `<p class="muted small">${kyChu()}, so với ${ngayVN(tuTr)} – ${ngayVN(denTr)}. Nhóm, tổ lấy theo hồ sơ công nhân tại ${ngayVN(L.den)}. Chỉ tính báo ca đã duyệt.</p><div id="bc-bang"></div>`;
     const t = (k) => dong.reduce((s, r) => s + so(r[k]), 0);
-    veBang($('#bc-bang'), cot, dong, { tong: { nguoi: fmtSo(t('nguoi')), cong: fmtGio(t('cong')), may: fmtGio(t('may')), ok: fmtSo(t('ok')), ng: fmtSo(t('ng')), dung: fmtGio(t('dung')), mayTr: fmtGio(t('mayTr')) } });
+    veBang($('#bc-bang'), cot, dong, { tong: { nguoi: fmtSo(t('nguoi')), cong: fmtGio(t('cong')), may: fmtGio(t('may')), ok: fmtSo(t('ok')), ng: fmtSo(t('ng')), dung: fmtGio(t('dung')), mayTr: fmtGio(t('mayTr')) },
+      moDong: (r) => moChiTiet({ tieu: `${L.mucNhom === 'to' ? 'Tổ' : 'Nhóm'}: ${r.ten}`, phu: `${kyChu()} · báo ca đã duyệt`, gop: 'cong_nhan', gc: r.rGc, dung: r.rDung, bc: r.rBc }) });
     S.xuatExcel = () => taiExcel(`Tong_hop_${L.mucNhom}_${tenFileKy()}.xlsx`, [{ ten: L.mucNhom === 'to' ? 'Theo to' : 'Theo nhom', rows: rowsExcel(cot, dong) }]);
   }
   await nap();
@@ -575,7 +599,8 @@ async function bcNguyenCong() {
     const m = new Map();
     gc.forEach((g) => {
       const k = ct ? `${g.ten_san_pham}|${g.chi_tiet}|${g.ten_nguyen_cong}` : g.ten_nguyen_cong;
-      const x = m.get(k) || { sp: g.ten_san_pham, ct: g.chi_tiet, nc: g.ten_nguyen_cong, lan: 0, sl: 0, phut: 0, dmT: 0, dmN: 0 };
+      const x = m.get(k) || { sp: g.ten_san_pham, ct: g.chi_tiet, nc: g.ten_nguyen_cong, lan: 0, sl: 0, phut: 0, dmT: 0, dmN: 0, rows: [] };
+      x.rows.push(g);
       x.lan++; x.sl += g.sl_ok + g.sl_ng; x.phut += g.phut_may;
       if (g.tg_dinh_muc_phut) { x.dmT += Number(g.tg_dinh_muc_phut); x.dmN++; }
       m.set(k, x);
@@ -587,8 +612,8 @@ async function bcNguyenCong() {
       { t: 'Phút/SP thực tế', k: 'tt', n: true, h: (r) => (r.tt === null ? '' : `<b>${r.tt.toLocaleString('vi-VN', { maximumFractionDigits: 1 })}</b>`), x: (r) => (r.tt === null ? '' : Math.round(r.tt * 10) / 10) },
       { t: 'Định mức (phút)', k: 'dm', n: true, h: (r) => (r.dm === null ? '' : r.dm.toLocaleString('vi-VN', { maximumFractionDigits: 1 })), x: (r) => r.dm ?? '' },
       { t: 'Chênh lệch', k: 'lech', n: true, h: (r) => (r.lech === null ? '' : `<span style="color:var(--${r.lech > 0 ? 'do' : 'luc'})">${r.lech > 0 ? '+' : ''}${fmtPT(r.lech)}</span>`), x: (r) => r.lech ?? '' }];
-    $('#bc-nd').innerHTML = `<p class="muted small">${kyChu()} · Phút/SP = tổng phút máy ÷ tổng SL (OK + NG); phút của các dòng gia công dở cũng được cộng vào. Chỉ tính báo ca đã duyệt.</p><div id="bc-bang"></div>`;
-    veBang($('#bc-bang'), cot, dong);
+    $('#bc-nd').innerHTML = `<p class="muted small">${kyChu()} · Phút/SP = tổng phút máy ÷ tổng SL (OK + NG); phút của các dòng gia công dở cũng được cộng vào. Chỉ tính báo ca đã duyệt. Bấm một dòng để xem từng lần làm.</p><div id="bc-bang"></div>`;
+    veBang($('#bc-bang'), cot, dong, { moDong: (r) => moChiTiet({ tieu: ct ? `${r.ct} · ${r.nc}` : `Nguyên công ${r.nc}`, phu: `${ct ? r.sp + ' · ' : ''}${kyChu()} · báo ca đã duyệt`, gop: ct ? 'cong_nhan' : 'chi_tiet', gc: r.rows }) });
     S.xuatExcel = () => taiExcel(`Thoi_gian_nguyen_cong_${tenFileKy()}.xlsx`, [{ ten: 'Thoi gian thuc te', rows: rowsExcel(cot, dong) }]);
   }
   await nap();
@@ -612,8 +637,9 @@ async function bcTraCuu() {
       { t: 'Phiếu', k: 'so_phieu', h: (r) => `<a href="#/phieu/${r.phieu_id}">${esc(r.so_phieu)}</a>${r.so_lenh_kh ? `<div class="muted small">KH ${esc(r.so_lenh_kh)}</div>` : ''}`, x: (r) => r.so_phieu },
       { t: 'Trạng thái', k: 'trang_thai', v: (r) => TRANG_THAI[r.trang_thai], h: (r) => badge(r.trang_thai) }];
     const tg = (k) => ds.reduce((s, r) => s + so(r[k]), 0);
-    $('#bc-nd').innerHTML = `<p class="muted small">${ds.length}${ds.length === 500 ? '+ (chỉ hiện 500 dòng mới nhất)' : ''} dòng gia công · OK ${fmtSo(tg('sl_ok'))} · NG ${fmtSo(tg('sl_ng'))} · ${fmtGio(tg('phut_may'))} giờ máy</p><div id="bc-bang"></div>`;
-    veBang($('#bc-bang'), cot, ds, { rong: 'Không tìm thấy.' });
+    $('#bc-nd').innerHTML = `<p class="muted small">${ds.length}${ds.length === 500 ? '+ (chỉ hiện 500 dòng mới nhất)' : ''} dòng gia công · OK ${fmtSo(tg('sl_ok'))} · NG ${fmtSo(tg('sl_ng'))} · ${fmtGio(tg('phut_may'))} giờ máy ${ds.length ? '<button class="btn nho" id="tc-pt">Phân tích kết quả</button>' : ''}</p><div id="bc-bang"></div>`;
+    veBang($('#bc-bang'), cot, ds, { rong: 'Không tìm thấy.', moDong: (r) => { location.hash = '#/bao-ca/' + r.bao_ca_id; } });
+    if ($('#tc-pt')) $('#tc-pt').onclick = () => moChiTiet({ tieu: `Tra cứu "${t}"`, phu: 'Mọi trạng thái báo ca · tối đa 500 dòng mới nhất', gop: 'chi_tiet', gc: ds });
     S.xuatExcel = () => taiExcel(`Tra_cuu_${t.replace(/[^\w-]+/g, '_')}.xlsx`, [{ ten: 'Tra cuu', rows: rowsExcel(cot, ds) }]);
   };
   $('#l-tim-ok').onclick = tim;
@@ -652,7 +678,8 @@ async function bcKiemTra() {
       : conViec ? `<div class="canh-bao">Chưa chốt được: còn ${t('cho')} báo ca chờ duyệt, ${t('nhap')} nháp, ${t('tra')} bị trả lại, ${yc.length} yêu cầu sửa chờ xử lý. <a href="#/duyet">Mở màn hình duyệt</a></div>`
         : `<div class="tin">Mọi báo ca trong tháng đã duyệt. ${laQT() ? '<a href="#/quan-tri/chot-ky">Chốt kỳ</a>' : 'Báo quản trị chốt kỳ.'}</div>`}
       <p class="muted small">"Ngày chưa có báo ca" tính các ngày từ thứ Hai đến thứ Bảy, đến hôm qua; ngày nghỉ, nghỉ phép vẫn hiện ở đây, quản đốc tự đối chiếu.</p><div id="bc-bang"></div>`;
-    veBang($('#bc-bang'), cot, dong);
+    veBang($('#bc-bang'), cot, dong, { moDong: (r) => moChiTiet({ tieu: `${r.ma} · ${r.ten}`, phu: `Báo ca tháng ${L.thang.slice(5)}/${L.thang.slice(0, 4)}${r.thieu ? ` · chưa có báo ca: ${r.ngayThieu}` : ''}`,
+      tab: 'bc', gop: 'trang_thai', bc: bc.filter((b) => b.nhan_vien_id === r.id) }) });
     S.xuatExcel = () => taiExcel(`Kiem_tra_${L.thang}.xlsx`, [{ ten: 'Kiem tra ' + L.thang, rows: rowsExcel(cot, dong) }]);
   }
   await nap();
