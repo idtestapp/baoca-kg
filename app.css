@@ -273,3 +273,11 @@ body.dang-xuat #sidebar, body.dang-xuat #nav { display: none; }
   .phieu-in tr { break-inside: avoid; }
   h1 { font-size: 20px; }
 }
+
+/* Nguyên nhân lỗi NG */
+.o-loi { border: 1px dashed color-mix(in srgb, var(--do) 45%, var(--vien)); background: var(--do-nhat); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; }
+.o-loi .nhan-loi { font-size: 13px; font-weight: 600; color: var(--do); margin-bottom: 6px; }
+.dong-loi { display: grid; grid-template-columns: 1fr 84px auto; gap: 8px; margin-bottom: 6px; align-items: center; }
+.dong-loi input, .dong-loi select { background: var(--the); }
+.ok-chu { color: var(--luc); font-weight: 600; } .loi-chu { color: var(--do); font-weight: 600; }
+option[value="__moi"] { font-weight: 700; color: var(--nhan-chu); }

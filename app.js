@@ -194,7 +194,7 @@ function manHinhDangNhap(loi = '') {
 }
 
 async function taiDanhMuc() {
-  const [nv, may, nc, ca, ld, ch, nhom, to] = await Promise.all([
+  const [nv, may, nc, ca, ld, ch, nhom, to, loi] = await Promise.all([
     q(sb.from('nhan_vien').select('id, ma_nv, ho_ten, vai_tro, dang_lam, phai_doi_mat_khau, nhom_id, to_id, loai_ld, he_so, dien_giai').order('ma_nv')),
     q(sb.from('may_moc').select('*').order('ma_may')),
     q(sb.from('nguyen_cong').select('*').order('thu_tu', { nullsFirst: false })),
@@ -203,8 +203,9 @@ async function taiDanhMuc() {
     q(sb.from('cau_hinh').select('*')),
     q(sb.from('nhom').select('*').order('thu_tu', { nullsFirst: false })),
     q(sb.from('to_sx').select('*').order('ten')),
+    q(sb.from('nguyen_nhan_loi').select('*').order('thu_tu', { nullsFirst: false })),
   ]);
-  S.dm = { nv, may, nc, ca, ld, nhom, to, ch: Object.fromEntries(ch.map((r) => [r.khoa, r.gia_tri])) };
+  S.dm = { nv, may, nc, ca, ld, nhom, to, loi, ch: Object.fromEntries(ch.map((r) => [r.khoa, r.gia_tri])) };
 }
 
 async function khoiDong() {
@@ -358,7 +359,7 @@ async function veManHinh(p) {
     if (p[0] === 'phieu' && p[1] === 'nhap' && laQD()) return manHinhNhapPhieu();
     if (p[0] === 'phieu' && p[1] && laDuyet()) return await chiTietPhieu(Number(p[1]));
     if (p[0] === 'phieu' && laDuyet()) return await danhSachPhieu();
-    if (p[0] === 'quan-tri' && laQT()) return await manHinhQuanTri(p[1] || 'nhan-vien');
+    if (p[0] === 'quan-tri' && laQT()) return await manHinhQuanTri(p[1] || 'cau-hinh');
     if (p[0] === 'bao-cao') return await manHinhBaoCao(p[1]);
     if (p[0] === 'tai-khoan') return manHinhTaiKhoan();
     location.hash = '#/bao-ca';
@@ -430,6 +431,7 @@ function manHinhBaoCaMoi() {
       <div class="actions"><button class="btn chinh" type="submit">Tạo báo ca</button><a class="btn" href="#/bao-ca">Quay lại</a></div>
     </form></div>`;
   $('#bc-ca').onchange = (e) => { $('#bc-gc').value = phutCa(S.dm.ca.find((c) => c.id === Number(e.target.value))); };
+  ganTaoNhanh($('#bc-ca'), 'ca');
   $('#f-bc').onsubmit = async (e) => {
     e.preventDefault();
     const nvId = duyet ? $('#bc-nv').value : S.me.id;
@@ -491,6 +493,7 @@ async function manHinhBaoCa(idStr) {
       <div class="tong" style="margin-top:4px"><span>OK <b>${g.sl_ok}</b></span><span>NG <b>${g.sl_ng}</b></span>
         <span><b>${g.phut_may}</b> phút</span>${g.so_bien_ban ? `<span class="muted">BB: ${esc(g.so_bien_ban)}</span>` : ''}
         ${!g.sl_ok && !g.sl_ng ? '<span class="badge">Gia công dở</span>' : ''}</div>
+      ${g.sl_ng ? `<div class="small" style="margin-top:4px;color:var(--do)">${g.ng_chi_tiet ? 'Lỗi: ' + esc(fmtNgCT(g.ng_chi_tiet)) : 'Chưa ghi nguyên nhân lỗi'}</div>` : ''}
       ${suaDuoc ? `<div class="actions"><button class="btn nho" data-sua-gc="${g.id}">Sửa</button><button class="btn nho do" data-xoa-gc="${g.id}">Xóa</button></div>` : ''}
     </div>`;
   }).join('');
@@ -568,6 +571,7 @@ async function manHinhBaoCa(idStr) {
           await q(sb.from('bao_ca_gia_cong').update({
             sl_ok: cu.sl_ok + v.sl_ok, sl_ng: cu.sl_ng + v.sl_ng, phut_may: cu.phut_may + v.phut_may,
             so_bien_ban: [cu.so_bien_ban, v.so_bien_ban].filter(Boolean).join(', ') || null,
+            ng_chi_tiet: cu.sl_ng + v.sl_ng ? gopNgCT(cu.ng_chi_tiet || (cu.sl_ng ? [{ loi_id: (S.dm.loi.find((l) => l.ten === 'Khác') || {}).id, sl: cu.sl_ng }] : []), v.ng_chi_tiet) : null,
           }).eq('id', cu.id));
           return true;
         }
@@ -603,11 +607,143 @@ function moSuaDau(b) {
     <label class="f"><span>Giờ công (phút)</span><input type="number" id="sd-gc" min="1" value="${b.gio_cong_phut}"></label>
     <div class="actions"><button class="btn chinh" id="sd-ok">Lưu</button><button class="btn" id="sd-huy">Hủy</button></div>`, (m) => {
     $('#sd-huy', m).onclick = dongModal;
+    ganTaoNhanh($('#sd-ca', m), 'ca');
     $('#sd-ok', m).onclick = (e) => chay(e.target, async () => {
       await q(sb.from('bao_ca').update({ ngay_bao_ca: $('#sd-ngay', m).value, ca_id: Number($('#sd-ca', m).value), gio_cong_phut: Number($('#sd-gc', m).value) }).eq('id', b.id));
       dongModal(); toast('Đã lưu'); dieuHuong();
     });
   });
+}
+
+/* ---------- Thêm nhanh danh mục ngay trong ô chọn ---------- */
+const MOI = '__moi';
+const DM_NHANH = {
+  may: { ten: 'máy', bang: 'may_moc', dm: 'may', quyen: () => laQD(), truong: [['ma_may', 'Mã máy'], ['ten_may', 'Tên máy']], nhan: (r) => `${r.ma_may} · ${r.ten_may}` },
+  nc: { ten: 'nguyên công', bang: 'nguyen_cong', dm: 'nc', quyen: () => laQD(), truong: [['ten', 'Tên nguyên công']] },
+  ld: { ten: 'lý do dừng', bang: 'ly_do_dung', dm: 'ld', quyen: () => laQD(), truong: [['ten', 'Lý do']] },
+  loi: { ten: 'nguyên nhân lỗi', bang: 'nguyen_nhan_loi', dm: 'loi', quyen: () => laDuyet(), truong: [['ten', 'Nguyên nhân lỗi']] },
+  ca: { ten: 'ca làm việc', bang: 'ca_lam_viec', dm: 'ca', quyen: () => laQT(), truong: [['ten', 'Tên ca'], ['gio_bat_dau', 'Giờ bắt đầu', 'time'], ['gio_ket_thuc', 'Giờ kết thúc', 'time']],
+    nhan: (r) => `${r.ten} (${String(r.gio_bat_dau).slice(0, 5)}–${String(r.gio_ket_thuc).slice(0, 5)})` },
+  nhom: { ten: 'nhóm', bang: 'nhom', dm: 'nhom', quyen: () => laQT(), truong: [['ten', 'Tên nhóm']] },
+  to: { ten: 'tổ', bang: 'to_sx', dm: 'to', quyen: () => laQT(), truong: [['ten', 'Tên tổ'], ['nhom_id', 'Thuộc nhóm', 'nhom']] },
+};
+const chuanTen = (v) => String(v ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
+// Mở hộp thêm mục mới; trả về bản ghi vừa tạo (hoặc mục trùng tên có sẵn), null nếu hủy
+function taoNhanhDM(loai) {
+  const c = DM_NHANH[loai];
+  return new Promise((res) => {
+    const el = hopChong(`<h3>Thêm ${c.ten} mới</h3>
+      ${c.truong.map(([k, t, kieu]) => (kieu === 'nhom' ? `<label class="f"><span>${t}</span><select data-k="${k}">${optNhom(null)}</select></label>`
+        : `<label class="f"><span>${t}</span><input type="${kieu || 'text'}" data-k="${k}"></label>`)).join('')}
+      <p class="muted small">Mục mới được lưu vào danh mục ${c.ten} và chọn luôn vào ô đang điền.</p>
+      <div class="actions"><button class="btn chinh" data-ok>Thêm và chọn</button><button class="btn" data-huy>Hủy</button></div>`);
+    const xong = (r) => { el.remove(); res(r); };
+    $('[data-huy]', el).onclick = () => xong(null);
+    const dau = $('input', el); if (dau) dau.focus();
+    $$('input', el).forEach((i) => { i.onkeydown = (e) => { if (e.key === 'Enter') $('[data-ok]', el).click(); }; });
+    $('[data-ok]', el).onclick = (e) => chay(e.target, async () => {
+      const v = {};
+      $$('[data-k]', el).forEach((i) => { v[i.dataset.k] = i.tagName === 'SELECT' ? (Number(i.value) || null) : i.value.trim(); });
+      if (c.truong.some(([k, , kieu]) => kieu !== 'nhom' && !v[k])) throw new Error('Điền đủ thông tin');
+      const khoa = c.truong[0][0], ds = S.dm[c.dm];
+      const co = ds.find((x) => chuanTen(x[khoa]) === chuanTen(v[khoa]));
+      if (co) {
+        if (!co.dang_dung) throw new Error(`"${co[khoa]}" đã có nhưng đang ngừng dùng. Nhờ quản trị bật lại trong danh mục.`);
+        toast('Đã có sẵn trong danh mục, chọn luôn mục đó'); xong(co); return;
+      }
+      const r = await q(sb.from(c.bang).insert(v).select().single());
+      ds.push(r);
+      toast(`Đã thêm ${c.ten} "${r[khoa]}"`);
+      xong(r);
+    });
+  });
+}
+// Gắn dòng "＋ Thêm … mới" vào cuối ô chọn; gọi lại sau mỗi lần vẽ lại danh sách lựa chọn
+function ganTaoNhanh(sel, loai, sauKhiTao) {
+  const c = DM_NHANH[loai];
+  if (!sel || !c.quyen()) return;
+  if (!sel.querySelector(`option[value="${MOI}"]`)) sel.insertAdjacentHTML('beforeend', `<option value="${MOI}">＋ Thêm ${c.ten} mới…</option>`);
+  if (sel.dataset.tn) return;
+  sel.dataset.tn = loai;
+  sel.dataset.truoc = sel.value === MOI ? '' : sel.value;
+  sel.addEventListener('change', async (e) => {
+    if (sel.value !== MOI) { sel.dataset.truoc = sel.value; return; }
+    e.stopImmediatePropagation();
+    const r = await taoNhanhDM(loai);
+    if (!r) { sel.value = sel.dataset.truoc; return; }
+    if (!sel.querySelector(`option[value="${r.id}"]`)) sel.insertBefore(new Option((c.nhan || ((x) => x.ten))(r), r.id), sel.querySelector(`option[value="${MOI}"]`));
+    sel.value = String(r.id);
+    if (sauKhiTao) sauKhiTao(r);
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+  }, true);
+}
+
+/* ---------- NG tách theo nguyên nhân lỗi ---------- */
+const tenLoi = (id) => (S.dm.loi.find((x) => x.id === id) || {}).ten || '?';
+const fmtNgCT = (ct) => (ct || []).map((x) => `${tenLoi(x.loi_id)}: ${x.sl}`).join('; ');
+const chuanNgCT = (ct) => JSON.stringify((ct || []).map((x) => [Number(x.loi_id), Number(x.sl)]).sort((a, b) => a[0] - b[0]));
+function kiemNgCT(ct, ng) {
+  if (!ng) return null;
+  if (!ct || !ct.length) return 'Có NG thì phải ghi nguyên nhân lỗi';
+  if (ct.some((x) => !x.loi_id)) return 'Chọn nguyên nhân lỗi cho từng dòng NG';
+  if (ct.some((x) => !(Number.isInteger(x.sl) && x.sl > 0))) return 'Số lượng NG của mỗi nguyên nhân phải là số nguyên lớn hơn 0';
+  if (new Set(ct.map((x) => x.loi_id)).size !== ct.length) return 'Mỗi nguyên nhân lỗi chỉ chọn một lần';
+  const t = ct.reduce((s, x) => s + x.sl, 0);
+  if (t !== ng) return `Tổng NG theo nguyên nhân (${t}) phải bằng số NG (${ng})`;
+  return null;
+}
+// Khối nhập NG theo nguyên nhân. layNG() trả về số NG hiện tại của dòng.
+function oNgLoi(el, banDau, layNG) {
+  let ds = (banDau || []).map((x) => ({ loi_id: x.loi_id, sl: x.sl }));
+  const tongTxt = () => {
+    const ng = layNG(), t = ds.reduce((s, x) => s + (Number(x.sl) || 0), 0);
+    const sp = $('.da-phan', el);
+    if (sp) { sp.textContent = `Đã phân ${t}/${ng} NG`; sp.className = 'small da-phan ' + (t === ng ? 'ok-chu' : 'loi-chu'); }
+  };
+  const ve = () => {
+    const ng = layNG();
+    el.classList.toggle('hide', !(ng > 0));
+    if (!(ng > 0)) return;
+    if (!ds.length) ds = [{ loi_id: null, sl: ng }];
+    el.innerHTML = `<div class="nhan-loi">Nguyên nhân lỗi <span class="muted small">— tách số NG theo từng lỗi</span></div>
+      ${ds.map((x, i) => `<div class="dong-loi" data-i="${i}"><select data-k="loi_id"><option value="">— Chọn nguyên nhân —</option>
+          ${S.dm.loi.filter((l) => l.dang_dung || l.id === x.loi_id).map((l) => `<option value="${l.id}" ${l.id === x.loi_id ? 'selected' : ''}>${esc(l.ten)}</option>`).join('')}</select>
+        <input type="number" min="1" step="1" inputmode="numeric" data-k="sl" value="${x.sl ?? ''}" placeholder="SL" aria-label="Số NG">
+        <button type="button" class="btn nho do" data-xoa-loi="${i}" ${ds.length < 2 ? 'disabled' : ''} aria-label="Bỏ dòng">✕</button></div>`).join('')}
+      <div class="row sb" style="margin-top:6px"><button type="button" class="btn nho" data-them-loi>＋ Thêm nguyên nhân</button><span class="small da-phan"></span></div>`;
+    $$('select[data-k]', el).forEach((s) => ganTaoNhanh(s, 'loi'));
+    tongTxt();
+  };
+  const doc = (e) => {
+    const r = e.target.closest('.dong-loi'); if (!r) return;
+    const x = ds[Number(r.dataset.i)]; const k = e.target.dataset.k;
+    if (k === 'loi_id' && e.target.value !== MOI) x.loi_id = Number(e.target.value) || null;
+    if (k === 'sl') x.sl = e.target.value === '' ? null : Number(e.target.value);
+    tongTxt();
+  };
+  el.addEventListener('input', doc);
+  el.addEventListener('change', doc);
+  el.addEventListener('click', (e) => {
+    const x = e.target.closest('[data-xoa-loi]');
+    if (x) { ds.splice(Number(x.dataset.xoaLoi), 1); ve(); }
+    if (e.target.closest('[data-them-loi]')) {
+      const con = layNG() - ds.reduce((s, z) => s + (Number(z.sl) || 0), 0);
+      ds.push({ loi_id: null, sl: con > 0 ? con : null }); ve();
+    }
+  });
+  ve();
+  return {
+    ve,
+    // NG đổi: nếu chỉ có một nguyên nhân thì số NG của nó đi theo
+    doiNG: () => { if (ds.length === 1) ds[0].sl = layNG() || null; ve(); },
+    lay: () => (layNG() > 0 ? ds.map((x) => ({ loi_id: x.loi_id, sl: x.sl })) : null),
+    loi: () => kiemNgCT(layNG() > 0 ? ds : null, layNG()),
+  };
+}
+function gopNgCT(a, b) {
+  const m = new Map();
+  [...(a || []), ...(b || [])].forEach((x) => m.set(x.loi_id, (m.get(x.loi_id) || 0) + x.sl));
+  return [...m].map(([loi_id, sl]) => ({ loi_id, sl }));
 }
 
 /* ---- Form thêm / sửa dòng gia công ---- */
@@ -631,6 +767,7 @@ async function moFormGiaCong(b, g, luu) {
       <label class="f"><span>Phút máy chạy</span><input type="number" id="gc-phut" min="1" step="1" value="${g ? g.phut_may : ''}" inputmode="numeric"></label>
     </div>
     <label class="f ${g && g.sl_ng ? '' : 'hide'}" id="gc-bb-wrap"><span>Số biên bản nhập phế (bắt buộc khi có NG)</span><input type="text" id="gc-bb" value="${esc(g?.so_bien_ban || '')}"></label>
+    <div class="o-loi hide" id="gc-loi"></div>
     <p class="muted small">Chưa xong chiếc nào trong ngày thì để OK = 0, NG = 0 và chỉ ghi phút máy (gia công dở).</p>
     <div class="actions"><button class="btn chinh" id="gc-luu">Lưu</button><button class="btn" id="gc-huy">Hủy</button></div>`, (m) => {
     const veDs = (loc = '') => {
@@ -649,11 +786,13 @@ async function moFormGiaCong(b, g, luu) {
         ? dongChon.dong_cv_nguyen_cong.slice().sort((a, c) => (a.thu_tu ?? 99) - (c.thu_tu ?? 99)).map((x) => x.nguyen_cong_id)
         : S.dm.nc.filter((n) => n.dang_dung).map((n) => n.id);
       if (g && !ds.includes(g.nguyen_cong_id)) ds.push(g.nguyen_cong_id);
-      $('#gc-nc', m).innerHTML = (ds.length > 1 ? '<option value="">— Chọn nguyên công —</option>' : '') + ds.map((ncId) => {
+      const coDs = !!(dongChon.dong_cv_nguyen_cong && dongChon.dong_cv_nguyen_cong.length);
+      $('#gc-nc', m).innerHTML = (ds.length > 1 || !coDs ? '<option value="">— Chọn nguyên công —</option>' : '') + ds.map((ncId) => {
         const td = tienDo.find((x) => x.nguyen_cong_id === ncId);
         const con = td ? td.con_lai : dongChon.sl_giao;
         return `<option value="${ncId}" ${g && g.nguyen_cong_id === ncId ? 'selected' : ''}>${esc(tenNC(ncId))} — còn ${con}</option>`;
       }).join('');
+      if (!coDs) ganTaoNhanh($('#gc-nc', m), 'nc');
       hienCon();
     };
     const hienCon = () => {
@@ -674,9 +813,11 @@ async function moFormGiaCong(b, g, luu) {
     $('#gc-nc', m).onchange = hienCon;
     $('#gc-may-tim', m).oninput = (e) => {
       const l = e.target.value.toLowerCase();
-      $$('#gc-may option', m).forEach((o) => { o.hidden = l && !o.textContent.toLowerCase().includes(l); });
+      $$('#gc-may option', m).forEach((o) => { o.hidden = o.value !== MOI && l && !o.textContent.toLowerCase().includes(l); });
     };
-    $('#gc-ng', m).oninput = (e) => $('#gc-bb-wrap', m).classList.toggle('hide', !(Number(e.target.value) > 0));
+    ganTaoNhanh($('#gc-may', m), 'may');
+    const oLoi = oNgLoi($('#gc-loi', m), g?.ng_chi_tiet, () => Number($('#gc-ng', m).value || 0));
+    $('#gc-ng', m).oninput = (e) => { $('#gc-bb-wrap', m).classList.toggle('hide', !(Number(e.target.value) > 0)); oLoi.doiNG(); };
     $('#gc-huy', m).onclick = dongModal;
     $('#gc-luu', m).onclick = (e) => chay(e.target, async () => {
       const v = {
@@ -691,6 +832,8 @@ async function moFormGiaCong(b, g, luu) {
       if (!(v.phut_may > 0)) throw new Error('Phải nhập phút máy chạy');
       if (v.phut_may > b.gio_cong_phut) throw new Error(`Phút máy vượt giờ công (${b.gio_cong_phut} phút)`);
       if (v.sl_ng > 0 && !v.so_bien_ban) throw new Error('Có NG thì phải ghi số biên bản nhập phế');
+      const loiNG = oLoi.loi(); if (loiNG) throw new Error(loiNG);
+      v.ng_chi_tiet = oLoi.lay();
       if (!v.sl_ng) v.so_bien_ban = null;
       const td = tienDo.find((x) => x.nguyen_cong_id === v.nguyen_cong_id);
       if (td && !g && v.sl_ok + v.sl_ng > td.con_lai) {
@@ -711,6 +854,7 @@ function moFormDung(b) {
     <label class="f"><span>Ghi chú</span><input type="text" id="du-gc"></label></div>
     <div class="actions"><button class="btn chinh" id="du-luu">Lưu</button><button class="btn" id="du-huy">Hủy</button></div>`, (m) => {
     $('#du-loai', m).onchange = (e) => $('#du-may-wrap', m).classList.toggle('hide', e.target.value !== 'dung_may');
+    ganTaoNhanh($('#du-may', m), 'may'); ganTaoNhanh($('#du-ld', m), 'ld');
     $('#du-huy', m).onclick = dongModal;
     $('#du-luu', m).onclick = (e) => chay(e.target, async () => {
       const loai = $('#du-loai', m).value;
@@ -731,17 +875,34 @@ function moSuaSoLieu(b, dongMap, cheDo) {
   moModal(`<h3>${yeuCau ? 'Yêu cầu sửa báo ca đã duyệt' : 'Sửa số liệu báo ca'}</h3>
     <p class="muted small">Sửa trực tiếp vào ô. Tick "Xóa" để bỏ dòng. ${yeuCau ? 'Yêu cầu sẽ được trưởng ca hoặc quản đốc xem xét.' : 'Mọi thay đổi được ghi nhật ký kèm lý do.'}</p>
     <label class="f"><span>Giờ công (phút)</span><input type="number" id="ss-gc" min="1" value="${b.gio_cong_phut}"></label>
-    <div class="scroll"><table class="t"><tr><th>Chi tiết / nguyên công / máy</th><th class="n">OK</th><th class="n">NG</th><th>Số BB</th><th class="n">Phút</th><th>Xóa</th></tr>
+    <div class="scroll"><table class="t"><tr><th>Chi tiết / nguyên công / máy</th><th class="n">OK</th><th class="n">NG</th><th>Số BB</th><th>Nguyên nhân lỗi</th><th class="n">Phút</th><th>Xóa</th></tr>
     ${ds.map((g) => `<tr data-g="${g.id}"><td class="small">${esc(dongMap[g.dong_cv_id]?.chi_tiet || '')}<br><span class="muted">${esc(tenNC(g.nguyen_cong_id))} · ${esc(maMay(g.may_id))}</span></td>
       <td><input type="number" min="0" data-k="sl_ok" value="${g.sl_ok}" style="width:64px"></td>
       <td><input type="number" min="0" data-k="sl_ng" value="${g.sl_ng}" style="width:64px"></td>
       <td><input type="text" data-k="so_bien_ban" value="${esc(g.so_bien_ban || '')}" style="width:90px"></td>
+      <td style="min-width:150px"><span class="small ct-txt">${esc(fmtNgCT(g.ng_chi_tiet))}</span> <button type="button" class="btn nho" data-ct="${g.id}">Ghi lỗi</button></td>
       <td><input type="number" min="1" data-k="phut_may" value="${g.phut_may}" style="width:70px"></td>
       <td><input type="checkbox" class="chk" data-xoa></td></tr>`).join('')}
     </table></div>
     <label class="f" style="margin-top:10px"><span>Lý do</span><textarea id="ss-ld" rows="2"></textarea></label>
     <div class="actions"><button class="btn chinh" id="ss-ok">${yeuCau ? 'Gửi yêu cầu' : 'Lưu thay đổi'}</button><button class="btn" id="ss-huy">Hủy</button></div>`, (m) => {
     $('#ss-huy', m).onclick = dongModal;
+    const ct = Object.fromEntries(ds.map((g) => [g.id, g.ng_chi_tiet ? g.ng_chi_tiet.map((x) => ({ ...x })) : null]));
+    $$('[data-ct]', m).forEach((nut) => {
+      nut.onclick = () => {
+        const tr = nut.closest('tr'), id = Number(nut.dataset.ct);
+        const layNG = () => Number($('[data-k="sl_ng"]', tr).value || 0);
+        if (!(layNG() > 0)) { toast('Dòng này không có NG', true); return; }
+        const el = hopChong(`<h3>Nguyên nhân lỗi (${layNG()} NG)</h3><div class="o-loi" id="hl-loi"></div>
+          <div class="actions"><button class="btn chinh" data-ok>Xong</button><button class="btn" data-huy>Hủy</button></div>`);
+        const o = oNgLoi($('#hl-loi', el), ct[id], layNG);
+        $('[data-huy]', el).onclick = () => el.remove();
+        $('[data-ok]', el).onclick = () => {
+          const l = o.loi(); if (l) { toast(l, true); return; }
+          ct[id] = o.lay(); $('.ct-txt', tr).textContent = fmtNgCT(ct[id]); el.remove();
+        };
+      };
+    });
     $('#ss-ok', m).onclick = (e) => chay(e.target, async () => {
       const nd = { sua: [], xoa: [] };
       const gc = Number($('#ss-gc', m).value);
@@ -756,8 +917,14 @@ function moSuaSoLieu(b, dongMap, cheDo) {
           const v = k === 'so_bien_ban' ? (inp.value.trim() || null) : Number(inp.value);
           if ((g[k] ?? null) !== v) { moi[k] = v; doi = true; }
         });
+        const ngMoi = 'sl_ng' in moi ? moi.sl_ng : g.sl_ng;
+        if (chuanNgCT(ngMoi ? ct[g.id] : null) !== chuanNgCT(g.sl_ng ? g.ng_chi_tiet : null)) { moi.ng_chi_tiet = ngMoi ? ct[g.id] : null; doi = true; }
         if (doi) {
-          if (('sl_ng' in moi ? moi.sl_ng : g.sl_ng) > 0 && !('so_bien_ban' in moi ? moi.so_bien_ban : g.so_bien_ban)) throw new Error('Dòng có NG phải ghi số biên bản');
+          if (ngMoi > 0 && !('so_bien_ban' in moi ? moi.so_bien_ban : g.so_bien_ban)) throw new Error('Dòng có NG phải ghi số biên bản');
+          if (ngMoi > 0 && ('sl_ng' in moi || 'ng_chi_tiet' in moi)) {
+            const l = kiemNgCT(ct[g.id], ngMoi);
+            if (l) throw new Error(`${dongMap[g.dong_cv_id]?.chi_tiet || 'Dòng'} – ${tenNC(g.nguyen_cong_id)}: ${l}. Bấm "Ghi lỗi" ở dòng đó.`);
+          }
           nd.sua.push(moi);
         }
       });
@@ -780,10 +947,11 @@ function theYeuCau(y, b, dongMap) {
   const nd = y.noi_dung || {};
   const dong = (id) => b.bao_ca_gia_cong.find((g) => g.id === id);
   const nhan = (g) => g ? `${esc(dongMap[g.dong_cv_id]?.chi_tiet || '')} · ${esc(tenNC(g.nguyen_cong_id))} · ${esc(maMay(g.may_id))}` : 'Dòng đã thay đổi';
-  const TEN = { sl_ok: 'OK', sl_ng: 'NG', so_bien_ban: 'BB', phut_may: 'Phút', may_id: 'Máy' };
+  const TEN = { sl_ok: 'OK', sl_ng: 'NG', so_bien_ban: 'BB', phut_may: 'Phút', may_id: 'Máy', ng_chi_tiet: 'Nguyên nhân lỗi' };
+  const gtri = (k, v) => (k === 'ng_chi_tiet' ? fmtNgCT(v) || '—' : k === 'may_id' ? maMay(v) : v ?? '');
   const chiTiet = [
     'gio_cong_phut' in nd ? `<li>Giờ công: <del>${b.gio_cong_phut}</del> → <ins>${nd.gio_cong_phut}</ins></li>` : '',
-    ...(nd.sua || []).map((s) => { const g = dong(s.id); return `<li>${nhan(g)}: ${Object.keys(s).filter((k) => k !== 'id').map((k) => `${TEN[k] || k} <del>${esc(g ? g[k] ?? '' : '?')}</del> → <ins>${esc(s[k] ?? '')}</ins>`).join(', ')}</li>`; }),
+    ...(nd.sua || []).map((s) => { const g = dong(s.id); return `<li>${nhan(g)}: ${Object.keys(s).filter((k) => k !== 'id').map((k) => `${TEN[k] || k} <del>${esc(g ? gtri(k, g[k]) : '?')}</del> → <ins>${esc(gtri(k, s[k]))}</ins>`).join(', ')}</li>`; }),
     ...(nd.xoa || []).map((id) => `<li>Xóa dòng: ${nhan(dong(id))}</li>`),
     ...(nd.them || []).map((t) => `<li>Thêm: ${esc(tenNC(t.nguyen_cong_id))} · ${esc(maMay(t.may_id))} · OK ${t.sl_ok || 0}, NG ${t.sl_ng || 0}, ${t.phut_may} phút</li>`),
   ].join('');
@@ -1406,6 +1574,7 @@ async function chiTietPhieu(id) {
       ${!da.length ? '<div class="canh-bao small">Dòng này đang chưa có danh sách nguyên công. Sau khi thêm, công nhân chỉ chọn được các nguyên công trong danh sách.</div>' : ''}
       <div class="actions"><button class="btn chinh" id="nc-ok">Thêm</button><button class="btn" id="nc-huy">Hủy</button></div>`, (m) => {
       $('#nc-huy', m).onclick = dongModal;
+      ganTaoNhanh($('#nc-chon', m), 'nc');
       $('#nc-ok', m).onclick = (e) => chay(e.target, async () => {
         const tg = Number($('#nc-tg', m).value);
         await q(sb.from('dong_cv_nguyen_cong').insert({ dong_cv_id: d.id, nguyen_cong_id: Number($('#nc-chon', m).value), thu_tu: da.length + 1, tg_dinh_muc_phut: tg > 0 ? tg : null }));
@@ -1486,10 +1655,10 @@ function moThemDong(p) {
    QUẢN TRỊ
    ===================================================================== */
 async function manHinhQuanTri(tab) {
-  const tabs = [['nhan-vien', 'Nhân viên'], ['nhom', 'Nhóm'], ['to', 'Tổ'], ['may', 'Máy móc'], ['ca', 'Ca làm việc'], ['nguyen-cong', 'Nguyên công'], ['ly-do', 'Lý do dừng'], ['cau-hinh', 'Cấu hình'], ['chot-ky', 'Chốt kỳ'], ['nhat-ky', 'Nhật ký sửa']];
+  const tabs = [['cau-hinh', 'Cấu hình'], ['nhan-vien', 'Nhân viên'], ['nhom', 'Nhóm'], ['to', 'Tổ'], ['may', 'Máy móc'], ['ca', 'Ca làm việc'], ['nguyen-cong', 'Nguyên công'], ['loi', 'Nguyên nhân lỗi'], ['ly-do', 'Lý do dừng'], ['chot-ky', 'Chốt kỳ'], ['nhat-ky', 'Nhật ký sửa']];
   await taiDanhMuc();
   $('#main').innerHTML = `<h1>Quản trị</h1><div class="tabs">${tabs.map(([k, t]) => `<a href="#/quan-tri/${k}" class="${tab === k ? 'on' : ''}">${t}</a>`).join('')}</div><div id="qt"></div>`;
-  const f = { 'nhan-vien': qtNhanVien, nhom: qtNhom, to: qtTo, may: qtMay, ca: qtCa, 'nguyen-cong': qtNguyenCong, 'ly-do': qtLyDo, 'cau-hinh': qtCauHinh, 'chot-ky': qtChotKy, 'nhat-ky': qtNhatKy }[tab];
+  const f = { 'nhan-vien': qtNhanVien, nhom: qtNhom, to: qtTo, loi: qtLoi, may: qtMay, ca: qtCa, 'nguyen-cong': qtNguyenCong, 'ly-do': qtLyDo, 'cau-hinh': qtCauHinh, 'chot-ky': qtChotKy, 'nhat-ky': qtNhatKy }[tab];
   if (f) await f($('#qt'));
 }
 
@@ -1551,6 +1720,7 @@ async function qtNhanVien(el) {
       <label class="f"><span>Mật khẩu ban đầu (tối thiểu 6 ký tự, nhân viên sẽ phải đổi)</span><input type="text" id="nv-mk" autocomplete="off"></label>
       <div class="actions"><button class="btn chinh" id="nv-ok">Tạo</button><button class="btn" id="nv-huy">Hủy</button></div>`, (m) => {
     $('#nv-huy', m).onclick = dongModal;
+    ganTaoNhanh($('#f-nhom', m), 'nhom'); ganTaoNhanh($('#f-to', m), 'to');
     $('#nv-ok', m).onclick = (e) => chay(e.target, async () => {
       const vt = docVaiTro(m); if (!vt.length) throw new Error('Chọn ít nhất một vai trò');
       const tt = docThongTin(m);
@@ -1573,6 +1743,7 @@ async function qtNhanVien(el) {
         <p class="muted small">Đổi nhóm, tổ hoặc hệ số có hiệu lực từ hôm nay; phiếu báo ca các tháng trước vẫn in theo giá trị cũ.</p>
         <div class="actions"><button class="btn chinh" id="sn-ok">Lưu</button><button class="btn" id="sn-huy">Hủy</button></div>`, (m) => {
         $('#sn-huy', m).onclick = dongModal;
+        ganTaoNhanh($('#f-nhom', m), 'nhom'); ganTaoNhanh($('#f-to', m), 'to');
         $('#sn-ok', m).onclick = (ev) => chay(ev.target, async () => {
           const vt = docVaiTro(m); if (!vt.length) throw new Error('Chọn ít nhất một vai trò');
           if (n.id === S.me.id && !vt.includes('quan_tri')) throw new Error('Không tự bỏ quyền quản trị của chính mình');
@@ -1736,12 +1907,13 @@ function qtDanhMuc(el, cfg) {
       <td>${r.dang_dung ? '<span class="badge da_duyet">Đang dùng</span>' : '<span class="badge dong">Ngừng</span>'}</td>
       <td><button class="btn nho" data-sua="${r.id}">Sửa</button></td></tr>`).join('')}</table></div>`;
   const form = (r) => moModal(`<h3>${r ? 'Sửa' : 'Thêm'} ${cfg.ten}</h3>
-      ${cfg.cot.map(([k, t, kieu, , opts]) => (kieu === 'chon'
-    ? `<label class="f"><span>${t}</span><select data-k="${k}">${opts(r ? r[k] : null)}</select></label>`
+      ${cfg.cot.map(([k, t, kieu, , opts, tn]) => (kieu === 'chon'
+    ? `<label class="f"><span>${t}</span><select data-k="${k}" ${tn ? `data-tao="${tn}"` : ''}>${opts(r ? r[k] : null)}</select></label>`
     : `<label class="f"><span>${t}</span><input type="${kieu || 'text'}" data-k="${k}" value="${esc(r ? (kieu === 'time' ? String(r[k]).slice(0, 5) : r[k] ?? '') : '')}"></label>`)).join('')}
       <label class="f"><span>Trạng thái</span><select id="dm-tt"><option value="1">Đang dùng</option><option value="0" ${r && !r.dang_dung ? 'selected' : ''}>Ngừng dùng</option></select></label>
       <div class="actions"><button class="btn chinh" id="dm-ok">Lưu</button><button class="btn" id="dm-huy">Hủy</button></div>`, (m) => {
     $('#dm-huy', m).onclick = dongModal;
+    $$('select[data-tao]', m).forEach((sel) => ganTaoNhanh(sel, sel.dataset.tao));
     $('#dm-ok', m).onclick = (e) => chay(e.target, async () => {
       const v = { dang_dung: $('#dm-tt', m).value === '1' };
       $$('[data-k]', m).forEach((i) => { const kieu = cfg.cot.find((c) => c[0] === i.dataset.k)[2]; v[i.dataset.k] = kieu === 'number' || kieu === 'chon' ? (i.value === '' ? null : Number(i.value)) : i.value.trim(); });
@@ -1764,9 +1936,10 @@ function qtDanhMuc(el, cfg) {
     e.target.value = '';
   };
 }
-const qtMay = (el) => qtDanhMuc(el, { dm: 'may', bang: 'may_moc', ten: 'máy', excel: true, khoa: 'ma_may', batBuoc: ['ma_may', 'ten_may'], cot: [['ma_may', 'Mã máy'], ['ten_may', 'Tên máy'], ['nhom_id', 'Nhóm (không bắt buộc)', 'chon', tenNhom, optNhom]] });
+const qtMay = (el) => qtDanhMuc(el, { dm: 'may', bang: 'may_moc', ten: 'máy', excel: true, khoa: 'ma_may', batBuoc: ['ma_may', 'ten_may'], cot: [['ma_may', 'Mã máy'], ['ten_may', 'Tên máy'], ['nhom_id', 'Nhóm (không bắt buộc)', 'chon', tenNhom, optNhom, 'nhom']] });
 const qtNhom = (el) => qtDanhMuc(el, { dm: 'nhom', bang: 'nhom', ten: 'nhóm', batBuoc: ['ten'], cot: [['ten', 'Tên nhóm (theo cột Làm lương)'], ['thu_tu', 'Thứ tự hiển thị', 'number']] });
-const qtTo = (el) => qtDanhMuc(el, { dm: 'to', bang: 'to_sx', ten: 'tổ', batBuoc: ['ten'], cot: [['ten', 'Tên tổ'], ['nhom_id', 'Thuộc nhóm', 'chon', tenNhom, optNhom]] });
+const qtTo = (el) => qtDanhMuc(el, { dm: 'to', bang: 'to_sx', ten: 'tổ', batBuoc: ['ten'], cot: [['ten', 'Tên tổ'], ['nhom_id', 'Thuộc nhóm', 'chon', tenNhom, optNhom, 'nhom']] });
+const qtLoi = (el) => qtDanhMuc(el, { dm: 'loi', bang: 'nguyen_nhan_loi', ten: 'nguyên nhân lỗi', batBuoc: ['ten'], cot: [['ten', 'Nguyên nhân lỗi'], ['thu_tu', 'Thứ tự hiển thị', 'number']] });
 const qtCa = (el) => qtDanhMuc(el, { dm: 'ca', bang: 'ca_lam_viec', ten: 'ca', batBuoc: ['ten', 'gio_bat_dau', 'gio_ket_thuc'], cot: [['ten', 'Tên ca'], ['gio_bat_dau', 'Giờ bắt đầu', 'time', (x) => String(x).slice(0, 5)], ['gio_ket_thuc', 'Giờ kết thúc', 'time', (x) => String(x).slice(0, 5)]] });
 const qtNguyenCong = (el) => qtDanhMuc(el, { dm: 'nc', bang: 'nguyen_cong', ten: 'nguyên công', batBuoc: ['ten'], cot: [['ten', 'Tên nguyên công'], ['thu_tu', 'Thứ tự hiển thị', 'number']] });
 const qtLyDo = (el) => qtDanhMuc(el, { dm: 'ld', bang: 'ly_do_dung', ten: 'lý do dừng', batBuoc: ['ten'], cot: [['ten', 'Lý do']] });
@@ -1998,7 +2171,7 @@ async function bcPhieuThang() {
     const [y, m] = L.thang.split('-');
     const dongCua = (id) => [
       ...gc.filter((g) => g.nhan_vien_id === id).map((g) => ({ ngay: g.ngay_bao_ca, th: 0, sp: g.ten_san_pham, nd: `${g.chi_tiet} – ${g.ten_nguyen_cong}`, may: g.ma_may,
-        sl: g.sl_giao, ngayPhieu: g.ngay_lap, soPhieu: g.so_phieu, dm: g.tg_dinh_muc_phut, ok: g.sl_ok, ng: g.sl_ng, bb: g.so_bien_ban, tg: g.phut_may, xn: xacNhanTC(g) })),
+        sl: g.sl_giao, ngayPhieu: g.ngay_lap, soPhieu: g.so_phieu, dm: g.tg_dinh_muc_phut, ok: g.sl_ok, ng: g.sl_ng, bb: g.so_bien_ban, loi: g.sl_ng ? fmtNgCT(g.ng_chi_tiet) : '', tg: g.phut_may, xn: xacNhanTC(g) })),
       ...dung.filter((d) => d.nhan_vien_id === id).map((d) => ({ ngay: d.ngay_bao_ca, th: 1, sp: '', nd: `${d.loai === 'dung_may' ? 'Dừng máy' : 'Chờ việc'}: ${d.ly_do}${d.ghi_chu ? ' (' + d.ghi_chu + ')' : ''} – ${d.phut} phút`,
         may: d.ma_may || '', xn: xacNhanTC(d) })),
     ].sort((a, b) => a.ngay.localeCompare(b.ngay) || a.th - b.th);
@@ -2015,7 +2188,7 @@ async function bcPhieuThang() {
         <tr><th>SL</th><th>Ngày</th><th>Số phiếu</th><th>Ok</th><th>NG</th></tr></thead><tbody>
         ${ds.map((r) => `<tr><td class="giua">${ngayNgan(r.ngay)}</td><td>${esc(r.sp)}</td><td>${esc(r.nd)}</td><td class="giua">${esc(r.may)}</td>
           <td class="giua">${r.sl ?? ''}</td><td class="giua">${r.ngayPhieu ? ngayVN(r.ngayPhieu).replace(/\/(\d{2})(\d{2})$/, '/$2') : ''}</td><td class="giua">${esc(r.soPhieu || '')}</td>
-          <td class="giua">${r.dm ? fmtSo(r.dm) : ''}</td><td class="giua">${r.th ? '' : fmtSo(r.ok)}</td><td class="giua">${r.th ? '' : fmtSo(r.ng)}${r.bb ? `<div class="bb">BB ${esc(r.bb)}</div>` : ''}</td>
+          <td class="giua">${r.dm ? fmtSo(r.dm) : ''}</td><td class="giua">${r.th ? '' : fmtSo(r.ok)}</td><td class="giua">${r.th ? '' : fmtSo(r.ng)}${r.bb ? `<div class="bb">BB ${esc(r.bb)}</div>` : ''}${r.loi ? `<div class="bb">${esc(r.loi)}</div>` : ''}</td>
           <td class="giua">${r.tg ? fmtSo(r.tg) : ''}</td><td class="xn ${r.xn === 'Chưa duyệt' ? 'chua' : ''}">${esc(r.xn)}</td></tr>`).join('')}
         ${'<tr class="trong"><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>'.repeat(trong)}
         <tr><td colspan="2" class="giua"><b>Tổng công thực tế/tháng</b></td><td colspan="2"><b>Tổng thời gian SP:</b></td><td colspan="8"></td></tr>
@@ -2114,7 +2287,8 @@ async function bcNgay() {
       { t: 'Giờ máy', k: 'may', n: true, h: (r) => fmtGio(r.may), x: (r) => r.may / 60 }, { t: 'Dừng/chờ (giờ)', k: 'dung', n: true, h: (r) => fmtGio(r.dung), x: (r) => r.dung / 60 }];
     veBang($('#b-ca'), cotCa, theoCa, { rong: 'Chưa có báo ca nào.' });
     const cotNG = [{ t: 'Công nhân', k: 'nhan_vien_id', v: (r) => tenNV(r.nhan_vien_id) }, { t: 'Sản phẩm', k: 'ten_san_pham' }, { t: 'Chi tiết', k: 'chi_tiet' },
-      { t: 'Nguyên công', k: 'ten_nguyen_cong' }, { t: 'Máy', k: 'ma_may' }, { t: 'OK', k: 'sl_ok', n: true }, { t: 'NG', k: 'sl_ng', n: true }, { t: 'Số biên bản', k: 'so_bien_ban' },
+      { t: 'Nguyên công', k: 'ten_nguyen_cong' }, { t: 'Máy', k: 'ma_may' }, { t: 'OK', k: 'sl_ok', n: true }, { t: 'NG', k: 'sl_ng', n: true },
+      { t: 'Nguyên nhân lỗi', k: 'ng_chi_tiet', v: (r) => fmtNgCT(r.ng_chi_tiet) }, { t: 'Số biên bản', k: 'so_bien_ban' },
       { t: 'Trạng thái', k: 'trang_thai', v: (r) => TRANG_THAI[r.trang_thai], h: (r) => badge(r.trang_thai) }];
     veBang($('#b-ng'), cotNG, ngDs, { rong: 'Không có NG.' });
     const cotD = [{ t: 'Công nhân', k: 'nhan_vien_id', v: (r) => tenNV(r.nhan_vien_id) }, { t: 'Loại', k: 'loai', v: (r) => (r.loai === 'dung_may' ? 'Dừng máy' : 'Chờ việc') },
@@ -2188,6 +2362,21 @@ async function bcNG() {
     gc.forEach((g) => { const k = khoa(g); const x = m.get(k) || { ten: k, ok: 0, ng: 0, bb: new Set() }; x.ok += g.sl_ok; x.ng += g.sl_ng; if (g.so_bien_ban) x.bb.add(g.so_bien_ban); m.set(k, x); });
     const dong = [...m.values()].filter((x) => x.ng > 0).map((x) => ({ ...x, tl: x.ok + x.ng ? x.ng / (x.ok + x.ng) : 0, bbs: [...x.bb].join(', ') })).sort((a, b) => b.ng - a.ng);
     const tOk = gc.reduce((s, g) => s + g.sl_ok, 0), tNg = gc.reduce((s, g) => s + g.sl_ng, 0);
+    const mL = new Map();
+    gc.filter((g) => g.sl_ng > 0).forEach((g) => {
+      (g.ng_chi_tiet && g.ng_chi_tiet.length ? g.ng_chi_tiet : [{ loi_id: null, sl: g.sl_ng }]).forEach((x) => {
+        const k = x.loi_id ? tenLoi(x.loi_id) : 'Chưa ghi nguyên nhân';
+        const o = mL.get(k) || { ten: k, lan: 0, ng: 0, ct: new Map(), nc: new Map() };
+        o.lan++; o.ng += x.sl;
+        o.ct.set(g.chi_tiet, (o.ct.get(g.chi_tiet) || 0) + x.sl); o.nc.set(g.ten_nguyen_cong, (o.nc.get(g.ten_nguyen_cong) || 0) + x.sl);
+        mL.set(k, o);
+      });
+    });
+    const dau = (mp) => { const t = [...mp].sort((a, b) => b[1] - a[1])[0]; return t ? `${t[0]} (${t[1]})` : ''; };
+    const theoLoi = [...mL.values()].map((o) => ({ ...o, tl: tNg ? o.ng / tNg : 0, ctNhieu: dau(o.ct), ncNhieu: dau(o.nc) })).sort((a, b) => b.ng - a.ng);
+    const cotLoi = [{ t: 'Nguyên nhân lỗi', k: 'ten' }, { t: 'Số lần', k: 'lan', n: true }, { t: 'NG', k: 'ng', n: true },
+      { t: 'Tỷ trọng', k: 'tl', n: true, h: (r) => `${fmtPT(r.tl)}${thanh(r.tl, 'do')}`, x: (r) => r.tl },
+      { t: 'Chi tiết bị nhiều nhất', k: 'ctNhieu' }, { t: 'Nguyên công bị nhiều nhất', k: 'ncNhieu' }];
     const cot = [{ t: THEO_NG[L.theoNG], k: 'ten', h: (r) => esc(L.theoNG === 'ngay' ? ngayVN(r.ten) : r.ten) }, { t: 'OK', k: 'ok', n: true }, { t: 'NG', k: 'ng', n: true },
       { t: 'Tỷ lệ NG', k: 'tl', n: true, h: (r) => `${fmtPT(r.tl)}${thanh(r.tl * 5, 'do')}`, x: (r) => r.tl }, { t: 'Số biên bản', k: 'bbs' }];
     const dongs = bu.length ? await taiDong(bu.map((x) => x.dong_cv_id)) : [];
@@ -2195,15 +2384,19 @@ async function bcNG() {
     $('#bc-nd').innerHTML = `<div class="the-so"><div class="o-so"><span>OK (đã duyệt)</span><b>${fmtSo(tOk)}</b></div><div class="o-so xau"><span>NG</span><b>${fmtSo(tNg)}</b></div>
         <div class="o-so"><span>Tỷ lệ NG</span><b>${fmtPT(tOk + tNg ? tNg / (tOk + tNg) : 0)}</b></div><div class="o-so ${buDs.length ? 'xau' : 'tot'}"><span>Dòng NG chưa giao bù</span><b>${buDs.length}</b></div></div>
       <p class="muted small">${kyChu()} · chỉ tính báo ca đã duyệt.</p>
+      <h2>NG theo nguyên nhân lỗi</h2><div id="b0"></div>
       <h2>NG theo ${THEO_NG[L.theoNG].toLowerCase()}</h2><div id="b1"></div>
       <h2>NG chưa giao bù (mọi thời điểm)</h2><div id="b2"></div>`;
+    veBang($('#b0'), cotLoi, theoLoi, { rong: 'Không có NG trong kỳ.' });
     veBang($('#b1'), cot, dong, { rong: 'Không có NG trong kỳ.' });
     const cotBu = [{ t: 'Chi tiết', k: 'ct', h: (r) => `${esc(r.ct)}<div class="muted small">${esc(r.sp)}</div>` }, { t: 'Phiếu', k: 'phieu' }, { t: 'NG đã duyệt', k: 'ng_duyet', n: true },
       { t: 'Đã giao bù', k: 'da_giao_bu', n: true }, { t: 'Còn phải bù', k: 'con_phai_bu', n: true, h: (r) => `<b>${fmtSo(r.con_phai_bu)}</b>` }];
     veBang($('#b2'), cotBu, buDs, { rong: 'Không còn NG nào chưa giao bù.' });
-    S.xuatExcel = () => taiExcel(`NG_${tenFileKy()}.xlsx`, [{ ten: 'NG theo ' + THEO_NG[L.theoNG], rows: rowsExcel(cot, dong) }, { ten: 'NG chua giao bu', rows: rowsExcel(cotBu, buDs) },
-      { ten: 'Chi tiet NG', rows: [['Ngày', 'Công nhân', 'Sản phẩm', 'Chi tiết', 'Nguyên công', 'Máy', 'OK', 'NG', 'Số biên bản', 'Số phiếu'],
-        ...gc.filter((g) => g.sl_ng > 0).map((g) => [ngayVN(g.ngay_bao_ca), tenNV(g.nhan_vien_id), g.ten_san_pham, g.chi_tiet, g.ten_nguyen_cong, g.ma_may, g.sl_ok, g.sl_ng, g.so_bien_ban, g.so_phieu])] }]);
+    S.xuatExcel = () => taiExcel(`NG_${tenFileKy()}.xlsx`, [{ ten: 'Theo nguyen nhan loi', rows: rowsExcel(cotLoi, theoLoi) }, { ten: 'NG theo ' + THEO_NG[L.theoNG], rows: rowsExcel(cot, dong) },
+      { ten: 'NG chua giao bu', rows: rowsExcel(cotBu, buDs) },
+      { ten: 'Chi tiet NG', rows: [['Ngày', 'Công nhân', 'Sản phẩm', 'Chi tiết', 'Nguyên công', 'Máy', 'OK', 'NG', 'Nguyên nhân lỗi', 'Số lượng', 'Số biên bản', 'Số phiếu'],
+        ...gc.filter((g) => g.sl_ng > 0).flatMap((g) => (g.ng_chi_tiet && g.ng_chi_tiet.length ? g.ng_chi_tiet : [{ loi_id: null, sl: g.sl_ng }]).map((x) => [ngayVN(g.ngay_bao_ca), tenNV(g.nhan_vien_id),
+          g.ten_san_pham, g.chi_tiet, g.ten_nguyen_cong, g.ma_may, g.sl_ok, g.sl_ng, x.loi_id ? tenLoi(x.loi_id) : 'Chưa ghi nguyên nhân', x.sl, g.so_bien_ban, g.so_phieu]))] }]);
   }
   await nap();
 }
