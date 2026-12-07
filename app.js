@@ -169,7 +169,8 @@ function datLaiHetGio() {
 function manHinhDangNhap(loi = '') {
   S.me = null;
   $('#nav').innerHTML = '';
-  $('#who').textContent = '';
+  $('#who').innerHTML = ''; $('#who-m').innerHTML = '';
+  document.body.classList.add('dang-xuat');
   $('#main').innerHTML = `<div class="login card">
     <h1>Đăng nhập</h1>
     ${loi ? `<div class="loi">${esc(loi)}</div>` : ''}
@@ -214,7 +215,8 @@ async function khoiDong() {
     if (!me.dang_lam) { await sb.auth.signOut(); return manHinhDangNhap('Tài khoản đã ngừng hoạt động.'); }
     S.me = me;
     await taiDanhMuc();
-    $('#who').innerHTML = `${esc(me.ho_ten)}<br><span class="muted" style="color:#cfe0f0">${esc(me.ma_nv)} · ${me.vai_tro.map((v) => VAI_TRO[v]).join(', ')}</span>`;
+    veNguoiDung(me);
+    document.body.classList.remove('dang-xuat');
     datLaiHetGio();
     if (me.phai_doi_mat_khau) return manHinhDoiMatKhau(true);
     veNav();
@@ -251,15 +253,67 @@ function manHinhDoiMatKhau(batBuoc) {
   };
 }
 
+/* ---------- Giao diện sáng / tối ---------- */
+const ICON = {
+  baoCa: '<path d="M9 4h6v3H9zM7 5H5v16h14V5h-2"/><path d="M9 12h6M9 16h4"/>',
+  duyet: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 10"/>',
+  phieu: '<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
+  quanTri: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  taiKhoan: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+  mat: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  trang: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+};
+const svg = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
+function datGiaoDien(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem('giao-dien', t); } catch (e) { /* bỏ qua */ }
+  const nut = $('#doi-giao-dien');
+  nut.innerHTML = svg(t === 'toi' ? 'mat' : 'trang');
+  nut.title = t === 'toi' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối';
+  document.querySelector('meta[name=theme-color]').content = t === 'toi' ? '#0b1723' : '#f4efe4';
+}
+datGiaoDien(document.documentElement.dataset.theme === 'toi' ? 'toi' : 'sang');
+$('#doi-giao-dien').onclick = () => datGiaoDien(document.documentElement.dataset.theme === 'toi' ? 'sang' : 'toi');
+
+function veNguoiDung(me) {
+  const vai = me.vai_tro.map((v) => VAI_TRO[v]).join(', ');
+  const chu = (me.ho_ten.trim().split(/\s+/).pop() || me.ma_nv).charAt(0).toUpperCase();
+  $('#who').innerHTML = `<span class="avatar">${esc(chu)}</span><div class="ten"><b>${esc(me.ho_ten)}</b><small>${esc(me.ma_nv)} · ${esc(vai)}</small></div>
+    <button id="who-out" title="Đăng xuất">Đăng xuất</button>`;
+  $('#who-m').innerHTML = `<b>${esc(me.ho_ten)}</b>${esc(me.ma_nv)} · ${esc(vai)}`;
+  $('#who-out').onclick = async () => { await sb.auth.signOut(); location.hash = ''; manHinhDangNhap(); };
+}
+
 /* ---------- Điều hướng ---------- */
+const PHU_DE = {
+  'bao-ca': 'Báo ca của bạn theo từng ngày. Bản nháp sửa được; gửi duyệt rồi thì chờ trưởng ca hoặc quản đốc duyệt.',
+  duyet: 'Báo ca và yêu cầu sửa đang chờ duyệt. Người tự nhập hoặc nhập hộ không tự duyệt được.',
+  phieu: 'Phiếu giao việc của xí nghiệp. Phiếu khẩn cấp và sắp đến hạn hiện lên trước.',
+  'quan-tri': 'Tài khoản, danh mục, cấu hình, chốt kỳ và nhật ký sửa.',
+  'tai-khoan': 'Thông tin đăng nhập và đổi mật khẩu.',
+};
 function veNav() {
-  const muc = [['#/bao-ca', '📝', 'Báo ca']];
-  if (laDuyet()) muc.push(['#/duyet', '✅', 'Duyệt']);
-  if (laDuyet()) muc.push(['#/phieu', '📋', 'Phiếu giao việc']);
-  if (laQT()) muc.push(['#/quan-tri', '⚙️', 'Quản trị']);
-  muc.push(['#/tai-khoan', '👤', 'Tài khoản']);
-  $('#nav').innerHTML = muc.map(([h, i, t]) => `<a href="${h}" data-h="${h}"><span class="i">${i}</span>${t}<span class="dem hide"></span></a>`).join('');
+  const muc = [['#/bao-ca', 'baoCa', 'Báo ca']];
+  if (laDuyet()) muc.push(['#/duyet', 'duyet', 'Duyệt']);
+  if (laDuyet()) muc.push(['#/phieu', 'phieu', 'Phiếu giao việc']);
+  if (laQT()) muc.push(['#/quan-tri', 'quanTri', 'Quản trị']);
+  muc.push(['#/tai-khoan', 'taiKhoan', 'Tài khoản']);
+  $('#nav').innerHTML = muc.map(([h, i, t]) => `<a href="${h}" data-h="${h}">${svg(i)}<span>${t}</span><span class="dem hide"></span></a>`).join('');
   capNhatSoChoDuyet();
+}
+// Thêm dòng mô tả dưới tiêu đề các màn hình danh sách
+function themPhuDe(p) {
+  if (p[1] && p[0] !== 'quan-tri') return;
+  const h1 = $('#main h1');
+  if (!h1 || $('#main .phu-de') || !PHU_DE[p[0]]) return;
+  const cha = h1.parentElement;
+  const pd = document.createElement('p');
+  pd.className = 'phu-de'; pd.textContent = PHU_DE[p[0]];
+  if (cha.classList.contains('row') && cha.classList.contains('sb')) {
+    const khoi = document.createElement('div');
+    cha.insertBefore(khoi, h1); khoi.append(h1, pd);
+    cha.className = 'dau-trang';
+  } else h1.after(pd);
 }
 async function capNhatSoChoDuyet() {
   if (!laDuyet()) return;
@@ -284,18 +338,25 @@ async function dieuHuong() {
   dongModal();
   capNhatSoChoDuyet();
   try {
+    await veManHinh(p);
+    themPhuDe(p);
+  } catch (e) {
+    console.error(e);
+    $('#main').innerHTML = `<div class="loi">${esc(thongBaoLoi(e))}</div>`;
+  }
+}
+async function veManHinh(p) {
+  {
     if (p[0] === 'bao-ca' && p[1]) return await manHinhBaoCa(p[1]);
     if (p[0] === 'bao-ca') return await danhSachBaoCa();
     if (p[0] === 'duyet' && laDuyet()) return await manHinhDuyet();
     if (p[0] === 'phieu' && p[1] === 'moi' && laQD()) return manHinhPhieuMoi();
+    if (p[0] === 'phieu' && p[1] === 'nhap' && laQD()) return manHinhNhapPhieu();
     if (p[0] === 'phieu' && p[1] && laDuyet()) return await chiTietPhieu(Number(p[1]));
     if (p[0] === 'phieu' && laDuyet()) return await danhSachPhieu();
     if (p[0] === 'quan-tri' && laQT()) return await manHinhQuanTri(p[1] || 'nhan-vien');
     if (p[0] === 'tai-khoan') return manHinhTaiKhoan();
     location.hash = '#/bao-ca';
-  } catch (e) {
-    console.error(e);
-    $('#main').innerHTML = `<div class="loi">${esc(thongBaoLoi(e))}</div>`;
   }
 }
 
@@ -804,8 +865,6 @@ async function manHinhDuyet() {
 /* =====================================================================
    PHIẾU GIAO VIỆC
    ===================================================================== */
-const COT_EXCEL = ['STT', 'Tên sản phẩm', 'Chi tiết', 'ĐVT', 'Vật liệu', 'Quy cách', 'Dạng VT', 'Nơi cấp', 'Ngày cấp', 'SL', 'Nguyên công (cách nhau bằng ;)', 'T/G định mức (phút, cách nhau bằng ;)'];
-
 async function danhSachPhieu() {
   const loc = sessionStorage.getItem('loc-phieu') || 'mo';
   let query = sb.from('phieu_giao_viec').select('*, dong_cong_viec(id, sl_giao, trang_thai)').order('id', { ascending: false }).limit(200);
@@ -822,7 +881,7 @@ async function danhSachPhieu() {
   }
   const hn = homNay();
   $('#main').innerHTML = `<div class="row sb"><h1>Phiếu giao việc</h1>
-      ${laQD() ? '<div class="row"><button class="btn" id="tai-mau">Tải file mẫu Excel</button><a class="btn chinh" href="#/phieu/moi">+ Phiếu mới</a></div>' : ''}</div>
+      ${laQD() ? '<div class="row"><a class="btn" href="#/phieu/nhap">Nhập từ Excel</a><a class="btn chinh" href="#/phieu/moi">+ Phiếu mới</a></div>' : ''}</div>
     ${ngHtml}
     <div class="tabs" style="margin-top:12px">${[['mo', 'Đang mở'], ['dong', 'Đã đóng'], ['tat_ca', 'Tất cả']].map(([k, t]) => `<a href="javascript:void 0" data-loc="${k}" class="${loc === k ? 'on' : ''}">${t}</a>`).join('')}</div>
     <input type="search" id="tim-phieu" placeholder="Tìm số phiếu, KH lệnh, ghi chú…" style="margin-bottom:10px">
@@ -846,33 +905,357 @@ async function danhSachPhieu() {
     const id = await q(sb.rpc('tao_phieu_bu', { p_dong_id: Number(b.dataset.bu) }));
     S.dongMo = null; toast('Đã tạo phiếu bù'); location.hash = '#/phieu/' + id;
   }); });
-  if (laQD()) $('#tai-mau').onclick = taiFileMau;
 }
 
-function taiFileMau() {
-  const ws = XLSX.utils.aoa_to_sheet([COT_EXCEL,
-    [1, 'Kdsp CAS-1365-002 máy dập 500T', 'Vỏ cối dập hình', 'Cái', 'C45', 'F145x105', 'pc', 'xn', '', 10, 'Cưa; Tiện vn mềm; Phay vn', ''],
-    [2, 'Kdsp CAS-1365-002 máy dập 500T', 'Lõi cối dập hình', 'Cái', 'SKD61', 'F145x105', 'pc', 'xn', '', 10, 'Cưa; Tiện vn mềm; Mài phẳng', '']]);
-  ws['!cols'] = COT_EXCEL.map((c, i) => ({ wch: [5, 32, 24, 6, 10, 12, 8, 8, 10, 6, 34, 20][i] }));
-  const ds = XLSX.utils.aoa_to_sheet([['Danh mục nguyên công'], ...S.dm.nc.filter((n) => n.dang_dung).map((n) => [n.ten])]);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'Phieu giao viec');
-  XLSX.utils.book_append_sheet(wb, ds, 'Nguyen cong');
-  XLSX.writeFile(wb, 'Mau_phieu_giao_viec.xlsx');
-}
+/* ---------- Đọc Excel phiếu giao việc (một hoặc nhiều phiếu) ---------- */
+// [khóa, tiêu đề trong file mẫu, các tên cột chấp nhận (không dấu), thuộc phiếu 'p' hay dòng 'd', độ rộng cột]
+const COT_PHIEU = [
+  ['nhom', 'Phiếu số', ['phieu so', 'so phieu', 'ma phieu', 'nhom phieu', 'phieu'], 'p', 9],
+  ['so_lenh_kh', 'KH lệnh', ['kh lenh', 'lenh kh', 'so lenh', 'lenh sx', 'lenh'], 'p', 10],
+  ['ngay_lap', 'Ngày lập', ['ngay lap'], 'p', 11],
+  ['tien_do_hoan_thanh', 'Tiến độ hoàn thành', ['tien do hoan thanh', 'tien do', 'han hoan thanh'], 'p', 12],
+  ['ngay_xl_nhiet', 'Ngày tác nghiệp XL nhiệt', ['ngay tac nghiep xl nhiet', 'tac nghiep xl nhiet', 'ngay xl nhiet', 'xl nhiet'], 'p', 12],
+  ['uu_tien', 'Khẩn cấp (x)', ['khan cap', 'uu tien'], 'p', 9],
+  ['thang_kh', 'Tháng KH', ['thang kh', 'thang'], 'p', 7],
+  ['nam_kh', 'Năm KH', ['nam kh', 'nam'], 'p', 7],
+  ['tuan_kh', 'Tuần KH', ['tuan kh', 'tuan'], 'p', 7],
+  ['nguoi_thuc_hien_du_kien', 'Người thực hiện dự kiến', ['nguoi thuc hien du kien', 'thuc hien du kien', 'nguoi thuc hien'], 'p', 16],
+  ['ghi_chu', 'Ghi chú phiếu', ['ghi chu phieu', 'ghi chu'], 'p', 16],
+  ['stt', 'STT', ['stt', 'tt'], 'd', 5],
+  ['ten_san_pham', 'Tên sản phẩm', ['ten san pham', 'san pham', 'ten sp'], 'd', 30],
+  ['chi_tiet', 'Chi tiết', ['chi tiet', 'ten chi tiet'], 'd', 22],
+  ['dvt', 'ĐVT', ['dvt', 'don vi tinh', 'don vi'], 'd', 6],
+  ['vat_lieu', 'Vật liệu', ['vat lieu'], 'd', 9],
+  ['quy_cach', 'Quy cách', ['quy cach'], 'd', 12],
+  ['dang_vt', 'Dạng VT', ['dang vt', 'dang vat tu'], 'd', 8],
+  ['noi_cap', 'Nơi cấp', ['noi cap'], 'd', 8],
+  ['ngay_cap', 'Ngày cấp', ['ngay cap'], 'd', 10],
+  ['sl_giao', 'SL', ['sl', 'so luong', 'sl giao'], 'd', 6],
+  ['nguyen_cong', 'Nguyên công (cách nhau bằng ;)', ['nguyen cong'], 'd', 32],
+  ['tg', 'T/G định mức (phút, cách nhau bằng ;)', ['t/g', 'tg', 'thoi gian dinh muc', 'dinh muc'], 'd', 18],
+];
+const COT_DONG = COT_PHIEU.filter((c) => c[3] === 'd' && c[0] !== 'stt').map((c) => c[0]);
 
+const boDau = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')
+  .toLowerCase().replace(/\s+/g, ' ').trim();
+const gonNC = (s) => boDau(s).replace(/[\s+/.-]/g, '');
+
+function khoangCach(a, b) {
+  if (Math.abs(a.length - b.length) > 3) return 9;
+  const d = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    let truoc = d[0]; d[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const t = d[j];
+      d[j] = Math.min(d[j] + 1, d[j - 1] + 1, truoc + (a[i - 1] === b[j - 1] ? 0 : 1));
+      truoc = t;
+    }
+  }
+  return d[b.length];
+}
 function timNC(ten) {
   const t = String(ten || '').trim().toLowerCase().replace(/\s+/g, ' ');
   if (!t) return null;
   return S.dm.nc.find((n) => n.ten.toLowerCase().replace(/\s+/g, ' ') === t)
     || S.dm.nc.find((n) => n.ten.toLowerCase().replace(/[\s+/]/g, '') === t.replace(/[\s+/]/g, ''));
 }
+// Gợi ý tên gần đúng (gõ thiếu dấu, sai 1–2 ký tự) cho nguyên công chưa có trong danh mục
+function goiYNC(ten) {
+  const g = gonNC(ten);
+  if (!g) return null;
+  const cung = S.dm.nc.find((n) => gonNC(n.ten) === g);
+  if (cung) return cung;
+  let tot = null, min = 99;
+  S.dm.nc.forEach((n) => { const k = khoangCach(g, gonNC(n.ten)); if (k < min) { min = k; tot = n; } });
+  return min <= (g.length > 6 ? 2 : 1) ? tot : null;
+}
+const tachNC = (s) => String(s ?? '').split(/[;,\n]/).map((x) => x.trim()).filter(Boolean);
 
+function iso(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+// Trả về 'yyyy-mm-dd', '' nếu trống, hoặc undefined nếu không hiểu được
+function oNgay(v) {
+  if (v === null || v === undefined || v === '') return '';
+  if (v instanceof Date) return isNaN(v) ? undefined : iso(new Date(v.getTime() + 12 * 3600e3));
+  if (typeof v === 'number') return v > 20000 && v < 80000 ? iso(new Date(Date.UTC(1899, 11, 30) + v * 86400e3 + 12 * 3600e3)) : undefined;
+  const s = String(v).trim();
+  if (!s) return '';
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return kiemNgay(+m[1], +m[2], +m[3]);
+  m = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2}|\d{4})$/);
+  if (m) return kiemNgay(m[3].length === 2 ? 2000 + +m[3] : +m[3], +m[2], +m[1]);
+  return undefined;
+}
+function kiemNgay(y, mo, d) {
+  const x = new Date(y, mo - 1, d);
+  return x.getFullYear() === y && x.getMonth() === mo - 1 && x.getDate() === d ? iso(x) : undefined;
+}
+function oChu(v) {
+  if (v instanceof Date) { const s = oNgay(v); return s ? ngayVN(s) : ''; }
+  return String(v ?? '').trim();
+}
+
+async function docFileExcel(f) {
+  const wb = XLSX.read(await f.arrayBuffer(), { type: 'array', cellDates: true });
+  // Lấy sheet đầu tiên có dòng tiêu đề hợp lệ (bỏ qua sheet danh mục nguyên công)
+  for (const ten of wb.SheetNames) {
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[ten], { header: 1, raw: true, defval: '' });
+    const kq = phanTichPhieu(rows);
+    if (kq) return kq;
+  }
+  throw new Error('Không tìm thấy dòng tiêu đề có cột "Chi tiết" và "SL". Hãy dùng file mẫu.');
+}
+
+function anhXaCot(hang) {
+  const ten = hang.map((h) => boDau(String(h).replace(/\(.*?\)/g, '')));
+  const map = {};
+  const gan = (thuDung) => ten.forEach((h, i) => {
+    if (!h || Object.values(map).includes(i)) return;
+    const c = COT_PHIEU.find(([k, , ali]) => map[k] === undefined && ali.some((a) => thuDung(h, a)));
+    if (c) map[c[0]] = i;
+  });
+  gan((h, a) => h === a);
+  gan((h, a) => h.startsWith(a + ' ') || h.startsWith(a + '/'));
+  return map;
+}
+
+// rows: mảng các hàng của sheet. Trả về { phieu: [{nhom, hang, dau, dong:[...]}], map } hoặc null
+function phanTichPhieu(rows) {
+  let iTD = -1, map = null;
+  for (let i = 0; i < Math.min(rows.length, 15); i++) {
+    const m = anhXaCot(rows[i] || []);
+    if (m.chi_tiet !== undefined && m.sl_giao !== undefined) { iTD = i; map = m; break; }
+  }
+  if (iTD < 0) return null;
+  const lay = (r, k) => (map[k] === undefined ? '' : r[map[k]]);
+  const phieu = [], theoNhom = new Map();
+  let cur = null;
+  for (let i = iTD + 1; i < rows.length; i++) {
+    const r = rows[i] || [];
+    if (!r.some((c) => String(c ?? '').trim() !== '')) continue;
+    const nhom = oChu(lay(r, 'nhom')), lenh = oChu(lay(r, 'so_lenh_kh'));
+    let p = null;
+    if (map.nhom !== undefined && nhom) p = theoNhom.get(nhom);
+    else if (map.nhom === undefined && map.so_lenh_kh !== undefined && lenh && cur && cur.dau.so_lenh_kh !== lenh) p = null;
+    else p = cur;
+    if (!p || (map.nhom !== undefined && nhom && p.nhom !== nhom)) {
+      p = { nhom: nhom || lenh || String(phieu.length + 1), hang: i + 1, dau: {}, dong: [] };
+      phieu.push(p);
+      if (nhom) theoNhom.set(nhom, p);
+    }
+    cur = p;
+    COT_PHIEU.filter((c) => c[3] === 'p' && c[0] !== 'nhom').forEach(([k]) => {
+      const v = lay(r, k);
+      if (p.dau[k] === undefined || p.dau[k] === '') p.dau[k] = k.startsWith('ngay') || k.startsWith('tien_do') ? v : oChu(v);
+    });
+    const d = { hang: i + 1 };
+    COT_DONG.forEach((k) => { d[k] = oChu(lay(r, k)); });
+    if (COT_DONG.some((k) => d[k] !== '')) p.dong.push(d);
+  }
+  return { phieu, map };
+}
+
+// Kiểm tra một phiếu đã đọc; gom nguyên công chưa có vào thieu (Map tên không dấu -> {ten, so})
+function kiemTraPhieu(p, thieu, nhanHang = true) {
+  const loi = [];
+  const dau = {};
+  const vt = (d, i) => (nhanHang ? `Hàng ${d.hang}` : `Dòng ${i + 1}`);
+  [['ngay_lap', 'Ngày lập'], ['tien_do_hoan_thanh', 'Tiến độ hoàn thành'], ['ngay_xl_nhiet', 'Ngày XL nhiệt']].forEach(([k, t]) => {
+    const v = oNgay(p.dau[k]);
+    if (v === undefined) loi.push(`${t} "${oChu(p.dau[k])}" không đúng dạng ngày (dd/mm/yyyy)`);
+    else dau[k] = v || null;
+  });
+  const ut = boDau(p.dau.uu_tien);
+  dau.uu_tien = ut && !['0', 'khong', 'thuong', 'no', 'false'].includes(ut) ? 'khan_cap' : 'thuong';
+  [['thang_kh', 'Tháng KH', 1, 12], ['nam_kh', 'Năm KH', 2000, 2100], ['tuan_kh', 'Tuần KH', 1, 6]].forEach(([k, t, a, b]) => {
+    const s = String(p.dau[k] ?? '').trim();
+    if (!s) { dau[k] = null; return; }
+    const n = parseInt(s.replace(/^[^\d]*/, ''), 10);
+    if (!(n >= a && n <= b)) loi.push(`${t} "${s}" phải từ ${a} đến ${b}`);
+    else dau[k] = n;
+  });
+  ['so_lenh_kh', 'nguoi_thuc_hien_du_kien', 'ghi_chu'].forEach((k) => { dau[k] = String(p.dau[k] ?? '').trim() || null; });
+  if (!p.dong.length) loi.push('Phiếu không có dòng công việc nào');
+  let spTruoc = '';
+  const dong = p.dong.map((d, i) => {
+    const sp = d.ten_san_pham || spTruoc; // ô gộp (merge) trong Excel: dùng tên sản phẩm của dòng trên
+    spTruoc = sp;
+    if (!sp) loi.push(`${vt(d, i)}: thiếu tên sản phẩm`);
+    if (!d.chi_tiet) loi.push(`${vt(d, i)}: thiếu chi tiết`);
+    const sl = Number(String(d.sl_giao).replace(/[.,]0+$/, ''));
+    if (!Number.isInteger(sl) || sl <= 0) loi.push(`${vt(d, i)}: SL "${d.sl_giao}" phải là số nguyên dương`);
+    const tgs = String(d.tg ?? '').split(/[;,\n]/).map((x) => x.trim());
+    const nc = [];
+    tachNC(d.nguyen_cong).forEach((ten, j) => {
+      const n = timNC(ten);
+      if (!n) {
+        const k = boDau(ten);
+        const x = thieu.get(k) || { ten, so: 0 };
+        x.so++; thieu.set(k, x);
+      } else if (nc.some((z) => z.id === n.id)) loi.push(`${vt(d, i)}: nguyên công "${ten}" bị lặp`);
+      else {
+        const tg = tgs[j] ? Number(tgs[j].replace(',', '.')) : null;
+        if (tgs[j] && !(tg > 0)) loi.push(`${vt(d, i)}: T/G "${tgs[j]}" phải là số phút > 0`);
+        nc.push({ id: n.id, tg: tg > 0 ? tg : null });
+      }
+    });
+    return { ten_san_pham: sp, chi_tiet: d.chi_tiet, dvt: d.dvt, vat_lieu: d.vat_lieu, quy_cach: d.quy_cach, dang_vt: d.dang_vt,
+      noi_cap: d.noi_cap, ngay_cap: d.ngay_cap, sl_giao: sl, nc };
+  });
+  return { loi, dau, dong };
+}
+
+// Khung báo nguyên công chưa có trong danh mục: sao chép, thêm vào danh mục, hoặc thay bằng tên gợi ý
+function veNCThieu(el, thieu, { thayThe, daThem }) {
+  if (!thieu.size) { el.innerHTML = ''; return; }
+  const ds = [...thieu.values()].map((x) => ({ ...x, gy: goiYNC(x.ten) }));
+  el.innerHTML = `<div class="canh-bao nc-thieu">
+    <b>${ds.length} nguyên công chưa có trong danh mục</b>
+    <div class="muted small">Nếu tên đúng, thêm vào danh mục rồi kiểm tra lại. Nếu gõ sai, bấm "Dùng" tên gợi ý để sửa tất cả các dòng.</div>
+    <table class="t" style="margin-top:8px"><tr><th>Tên trong file</th><th class="n">Số lần</th><th>Gợi ý trong danh mục</th></tr>
+      ${ds.map((x, i) => `<tr><td><b>${esc(x.ten)}</b></td><td class="n">${x.so}</td>
+        <td>${x.gy ? `${esc(x.gy.ten)} <button class="btn nho" data-dung="${i}">Dùng</button>` : '<span class="muted">—</span>'}</td></tr>`).join('')}
+    </table>
+    <label class="f" style="margin-top:8px"><span>Danh sách để sao chép (mỗi tên một dòng)</span>
+      <textarea rows="${Math.min(ds.length, 6)}" readonly class="nc-copy">${esc(ds.map((x) => x.ten).join('\n'))}</textarea></label>
+    <div class="actions"><button class="btn nho" data-copy>Sao chép danh sách</button>
+      ${laQD() ? '<button class="btn nho chinh" data-them>Thêm tất cả vào danh mục</button>' : ''}</div></div>`;
+  $('[data-copy]', el).onclick = async () => {
+    const ta = $('.nc-copy', el);
+    try { await navigator.clipboard.writeText(ta.value); } catch (e) { ta.select(); document.execCommand('copy'); }
+    toast('Đã sao chép ' + ds.length + ' tên');
+  };
+  $$('[data-dung]', el).forEach((b) => { b.onclick = () => { const x = ds[Number(b.dataset.dung)]; thayThe(x.ten, x.gy.ten); }; });
+  const nutThem = $('[data-them]', el);
+  if (nutThem) {
+    nutThem.onclick = () => chay(nutThem, async () => {
+      if (!await hoi('Thêm vào danh mục nguyên công', `Thêm ${ds.length} nguyên công mới:<br><b>${ds.map((x) => esc(x.ten)).join(', ')}</b>`, 'Thêm')) return;
+      await q(sb.rpc('them_nguyen_cong', { p_ten: ds.map((x) => x.ten) }));
+      await taiDanhMuc();
+      toast(`Đã thêm ${ds.length} nguyên công vào danh mục`);
+      daThem();
+    });
+  }
+}
+function thayNCTrongDong(dongs, cu, moi) {
+  const k = boDau(cu);
+  dongs.forEach((d) => { d.nguyen_cong = tachNC(d.nguyen_cong).map((t) => (boDau(t) === k ? moi : t)).join('; '); });
+}
+
+function taiFileMau() {
+  const v = (o) => COT_PHIEU.map(([k]) => o[k] ?? '');
+  const ws = XLSX.utils.aoa_to_sheet([COT_PHIEU.map((c) => c[1]),
+    v({ nhom: 1, so_lenh_kh: '26-0304', ngay_lap: '07/12/2026', tien_do_hoan_thanh: '20/12/2026', uu_tien: 'x', thang_kh: 12, nam_kh: 2026, tuan_kh: 2, nguoi_thuc_hien_du_kien: 'Tổ tiện', ghi_chu: '',
+      stt: 1, ten_san_pham: 'Kdsp CAS-1365-002 máy dập 500T', chi_tiet: 'Vỏ cối dập hình', dvt: 'Cái', vat_lieu: 'C45', quy_cach: 'F145x105', dang_vt: 'pc', noi_cap: 'xn', sl_giao: 10, nguyen_cong: 'Cưa; Tiện vn mềm; Phay vn' }),
+    v({ nhom: 1, stt: 2, ten_san_pham: 'Kdsp CAS-1365-002 máy dập 500T', chi_tiet: 'Lõi cối dập hình', dvt: 'Cái', vat_lieu: 'SKD61', quy_cach: 'F145x105', dang_vt: 'pc', noi_cap: 'xn', sl_giao: 10, nguyen_cong: 'Cưa; Tiện vn mềm; Mài phẳng' }),
+    v({ nhom: 2, so_lenh_kh: '26-0311', ngay_lap: '07/12/2026', tien_do_hoan_thanh: '31/12/2026', thang_kh: 12, nam_kh: 2026,
+      stt: 1, ten_san_pham: 'Gá kẹp phôi GK-12', chi_tiet: 'Thân gá', dvt: 'Bộ', vat_lieu: 'CT3', sl_giao: 4, nguyen_cong: 'Cưa; Phay vn; Khoan' }),
+  ]);
+  ws['!cols'] = COT_PHIEU.map((c) => ({ wch: c[4] }));
+  const hd = XLSX.utils.aoa_to_sheet([['HƯỚNG DẪN'],
+    ['• Mỗi hàng là một dòng công việc. Các hàng có cùng "Phiếu số" gộp thành một phiếu.'],
+    ['• Thông tin phiếu (KH lệnh, ngày, tiến độ, khẩn cấp…) chỉ cần ghi ở hàng đầu của phiếu; hàng sau để trống.'],
+    ['• "Phiếu số" chỉ để nhóm hàng; app tự đánh số phiếu GV-YYMM-NNNN. Để trống "Phiếu số" = thuộc phiếu của hàng trên.'],
+    ['• Tên sản phẩm để trống (ô gộp) = lấy tên sản phẩm của hàng trên.'],
+    ['• Khẩn cấp: ghi x. Ngày ghi dạng dd/mm/yyyy.'],
+    ['• Nguyên công cách nhau bằng dấu ;, đúng tên trong sheet "Nguyen cong". T/G định mức (phút) theo đúng thứ tự nguyên công, có thể để trống.'],
+    ['• Có thể dùng file riêng của xí nghiệp: app nhận cột theo tên tiêu đề, không cần đúng thứ tự.']]);
+  hd['!cols'] = [{ wch: 110 }];
+  const ds = XLSX.utils.aoa_to_sheet([['Danh mục nguyên công'], ...S.dm.nc.filter((n) => n.dang_dung).map((n) => [n.ten])]);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Phieu giao viec');
+  XLSX.utils.book_append_sheet(wb, hd, 'Huong dan');
+  XLSX.utils.book_append_sheet(wb, ds, 'Nguyen cong');
+  XLSX.writeFile(wb, 'Mau_phieu_giao_viec.xlsx');
+}
+
+/* ---------- Nhập nhiều phiếu từ Excel ---------- */
+function manHinhNhapPhieu() {
+  let kq = S.nhapTam || null; // dữ liệu chuyển từ màn hình phiếu mới
+  S.nhapTam = null;
+  let tenFile = kq?.tenFile || '';
+  $('#main').innerHTML = `<div class="dau-trang"><div><h1>Nhập phiếu giao việc từ Excel</h1>
+      <p class="phu-de">Một file có thể chứa nhiều phiếu. Kiểm tra lại trước khi tạo; chỉ khi bấm "Tạo phiếu" dữ liệu mới được lưu.</p></div>
+      <div class="row"><button class="btn" id="n-mau">Tải file mẫu</button>
+      <label class="btn chinh">Chọn file Excel<input type="file" id="n-file" accept=".xlsx,.xls,.csv" class="hide"></label></div></div>
+    <div id="n-kq"></div>`;
+  $('#n-mau').onclick = taiFileMau;
+  $('#n-file').onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    try { kq = await docFileExcel(f); tenFile = f.name; trungLenh = null; await ve(); } catch (err) { toast('Không đọc được file: ' + thongBaoLoi(err), true); }
+    e.target.value = '';
+  };
+  let trungLenh = null;
+  async function ve() {
+    const el = $('#n-kq');
+    if (!kq) { el.innerHTML = '<div class="card muted">Chưa chọn file. Bấm "Tải file mẫu" để xem cách ghi, hoặc chọn file Excel đang dùng.</div>'; return; }
+    const thieu = new Map();
+    const ds = kq.phieu.map((p) => ({ p, ...kiemTraPhieu(p, thieu) }));
+    const lenh = [...new Set(ds.map((x) => x.dau.so_lenh_kh).filter(Boolean))];
+    if (trungLenh === null) {
+      trungLenh = {};
+      if (lenh.length) {
+      const co = await q(sb.from('phieu_giao_viec').select('so_phieu, so_lenh_kh').in('so_lenh_kh', lenh.slice(0, 300)));
+      co.forEach((x) => { (trungLenh[x.so_lenh_kh] ||= []).push(x.so_phieu); });
+      }
+    }
+    const hong = ds.filter((x) => x.loi.length || x.p.dong.some((d) => tachNC(d.nguyen_cong).some((t) => !timNC(t))));
+    const tot = ds.filter((x) => !hong.includes(x));
+    const tongDong = ds.reduce((s, x) => s + x.dong.length, 0);
+    const coTruong = COT_PHIEU.filter(([k]) => kq.map[k] !== undefined).map((c) => c[1].replace(/ \(.*/, ''));
+    el.innerHTML = `<div class="the-so">
+        <div class="o-so"><span>File</span><b>${esc(tenFile)}</b></div>
+        <div class="o-so"><span>Số phiếu</span><b>${ds.length}</b></div>
+        <div class="o-so"><span>Dòng công việc</span><b>${tongDong}</b></div>
+        <div class="o-so ${hong.length ? 'xau' : 'tot'}"><span>Phiếu có lỗi</span><b>${hong.length}</b></div></div>
+      <p class="muted small">Cột nhận được: ${esc(coTruong.join(', '))}</p>
+      <div id="n-thieu"></div>
+      ${ds.map((x, i) => {
+        const tl = x.dau.so_lenh_kh && trungLenh[x.dau.so_lenh_kh];
+        const tongSL = x.dong.reduce((s, d) => s + (d.sl_giao || 0), 0);
+        const ncLoi = x.p.dong.flatMap((d) => tachNC(d.nguyen_cong).filter((t) => !timNC(t)));
+        return `<details class="card phieu-nhap ${hong.includes(x) ? 'co-loi' : ''}" ${hong.includes(x) ? 'open' : ''}>
+          <summary><div class="row sb"><div><b>Phiếu ${esc(x.p.nhom)}${x.dau.so_lenh_kh ? ' · KH ' + esc(x.dau.so_lenh_kh) : ''}</b>
+            ${x.dau.uu_tien === 'khan_cap' ? ' <span class="badge khan_cap">Khẩn cấp</span>' : ''}
+            ${hong.includes(x) ? ' <span class="badge do">Có lỗi</span>' : ' <span class="badge hoan_tat">Hợp lệ</span>'}
+            <div class="muted small">Từ hàng ${x.p.hang} · ${x.dong.length} dòng · tổng SL ${tongSL}${x.dau.tien_do_hoan_thanh ? ' · hạn ' + ngayVN(x.dau.tien_do_hoan_thanh) : ''}${x.dau.nguoi_thuc_hien_du_kien ? ' · ' + esc(x.dau.nguoi_thuc_hien_du_kien) : ''}</div></div></div></summary>
+          ${tl ? `<div class="canh-bao small">KH lệnh ${esc(x.dau.so_lenh_kh)} đã có phiếu ${esc(tl.join(', '))}. Kiểm tra để tránh nhập trùng.</div>` : ''}
+          ${x.loi.length || ncLoi.length ? `<div class="loi small">${[...x.loi, ...(ncLoi.length ? [`Nguyên công chưa có trong danh mục: ${[...new Set(ncLoi)].join(', ')}`] : [])].map(esc).join('<br>')}</div>` : ''}
+          <div class="scroll"><table class="t"><tr><th>Hàng</th><th>Sản phẩm</th><th>Chi tiết</th><th>ĐVT</th><th>Vật liệu</th><th>Quy cách</th><th class="n">SL</th><th>Nguyên công</th></tr>
+            ${x.dong.map((d, j) => `<tr><td class="muted">${x.p.dong[j].hang}</td><td>${esc(d.ten_san_pham)}</td><td>${esc(d.chi_tiet)}</td><td>${esc(d.dvt)}</td>
+              <td>${esc(d.vat_lieu)}</td><td>${esc(d.quy_cach)}</td><td class="n">${Number.isInteger(d.sl_giao) ? d.sl_giao : `<span style="color:var(--do)">${esc(x.p.dong[j].sl_giao)}</span>`}</td>
+              <td>${tachNC(x.p.dong[j].nguyen_cong).map((t) => (timNC(t) ? esc(timNC(t).ten) : `<span style="color:var(--do);font-weight:600">${esc(t)}</span>`)).join('; ')}</td></tr>`).join('')}
+          </table></div></details>`;
+      }).join('')}
+      <div class="thanh-duoi">
+        ${hong.length ? `<span class="muted small">${hong.length} phiếu có lỗi sẽ <b>không</b> được tạo. Sửa trong file rồi chọn lại, hoặc xử lý nguyên công ở trên.</span>` : '<span class="muted small">Tất cả phiếu hợp lệ.</span>'}
+        <button class="btn chinh" id="n-tao" ${tot.length ? '' : 'disabled'}>Tạo ${tot.length} phiếu</button></div>`;
+    veNCThieu($('#n-thieu'), thieu, {
+      thayThe: (cu, moi) => { kq.phieu.forEach((p) => thayNCTrongDong(p.dong, cu, moi)); ve(); },
+      daThem: () => ve(),
+    });
+    $('#n-tao').onclick = (e) => chay(e.target, async () => {
+      if (!await hoi('Tạo phiếu giao việc', `Tạo <b>${tot.length}</b> phiếu với ${tot.reduce((s, x) => s + x.dong.length, 0)} dòng công việc${hong.length ? `, bỏ qua ${hong.length} phiếu có lỗi` : ''}?`, 'Tạo phiếu')) return;
+      const r = await q(sb.rpc('tao_nhieu_phieu', { p_ds: tot.map((x) => ({ phieu: x.dau, dong: x.dong })) }));
+      S.dongMo = null;
+      toast(`Đã tạo ${r.length} phiếu`);
+      $('#main').innerHTML = `<div class="dau-trang"><div><h1>Đã tạo ${r.length} phiếu</h1>
+          <p class="phu-de">${hong.length ? `${hong.length} phiếu có lỗi chưa được tạo: ${esc(hong.map((x) => 'Phiếu ' + x.p.nhom).join(', '))}.` : 'Tất cả phiếu trong file đã được tạo.'}</p></div>
+          <div class="row"><a class="btn" href="#/phieu">Về danh sách phiếu</a></div></div>
+        ${r.map((x, i) => `<a class="card click row sb" href="#/phieu/${x.r_id}" style="text-decoration:none;color:inherit"><b>${esc(x.r_so_phieu)}</b>
+          <span class="muted small">${tot[i].dau.so_lenh_kh ? 'KH ' + esc(tot[i].dau.so_lenh_kh) + ' · ' : ''}${tot[i].dong.length} dòng</span></a>`).join('')}`;
+    });
+  }
+  ve();
+}
+
+/* ---------- Tạo một phiếu (nhập tay hoặc từ Excel) ---------- */
 function manHinhPhieuMoi() {
   const hn = homNay();
   const [y, m] = hn.split('-').map(Number);
   let dong = [{ stt: 1 }];
-  $('#main').innerHTML = `<h1>Phiếu giao việc mới</h1>
+  $('#main').innerHTML = `<div class="dau-trang"><div><h1>Phiếu giao việc mới</h1>
+      <p class="phu-de">Nhập tay hoặc lấy từ Excel. File có nhiều phiếu thì dùng "Nhập nhiều phiếu".</p></div>
+      <a class="btn" href="#/phieu/nhap">Nhập nhiều phiếu từ Excel</a></div>
     <div class="card"><div class="grid3">
       <label class="f"><span>KH lệnh</span><input type="text" id="p-lenh" placeholder="vd 26-0304"></label>
       <label class="f"><span>Ngày lập</span><input type="date" id="p-ngay" value="${hn}"></label>
@@ -885,13 +1268,13 @@ function manHinhPhieuMoi() {
       <label class="f"><span>Tuần KH</span><input type="number" id="p-tuan" min="1" max="6"></label>
     </div><label class="f"><span>Ghi chú</span><input type="text" id="p-gc"></label></div>
     <div class="row sb"><h2>Các dòng công việc</h2><div class="row">
-      <label class="btn nho">Nhập từ Excel<input type="file" id="p-file" accept=".xlsx,.xls,.csv" class="hide"></label>
+      <label class="btn nho">Lấy từ Excel<input type="file" id="p-file" accept=".xlsx,.xls,.csv" class="hide"></label>
       <button class="btn nho" id="p-mau">File mẫu</button></div></div>
     <p class="muted small">Nguyên công gõ cách nhau bằng dấu chấm phẩy, đúng tên trong danh mục (vd: Cưa; Tiện vn mềm; Phay vn). Để trống nếu chưa xác định.</p>
     <datalist id="dl-nc">${S.dm.nc.map((n) => `<option value="${esc(n.ten)}">`).join('')}</datalist>
     <div class="scroll"><table class="t" id="p-bang"></table></div>
     <div class="actions"><button class="btn" id="p-them">+ Thêm dòng</button></div>
-    <div id="p-loi"></div>
+    <div id="p-thieu"></div><div id="p-loi"></div>
     <div class="actions"><button class="btn chinh" id="p-luu">Tạo phiếu</button><a class="btn" href="#/phieu">Hủy</a></div>`;
   const truong = [['ten_san_pham', 'Tên sản phẩm', 200], ['chi_tiet', 'Chi tiết', 160], ['dvt', 'ĐVT', 55], ['vat_lieu', 'Vật liệu', 70], ['quy_cach', 'Quy cách', 90],
     ['dang_vt', 'Dạng VT', 60], ['noi_cap', 'Nơi cấp', 60], ['ngay_cap', 'Ngày cấp', 80], ['sl_giao', 'SL', 55], ['nguyen_cong', 'Nguyên công', 220], ['tg', 'T/G (phút)', 100]];
@@ -913,63 +1296,58 @@ function manHinhPhieuMoi() {
   $('#p-mau').onclick = taiFileMau;
   $('#p-file').onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
-    try {
-      const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
-      const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: '' });
-      const moi = rows.slice(1).filter((r) => r.some((c) => String(c).trim() !== '')).map((r, i) => ({
-        stt: i + 1, ten_san_pham: r[1], chi_tiet: r[2], dvt: r[3], vat_lieu: r[4], quy_cach: r[5], dang_vt: r[6], noi_cap: r[7], ngay_cap: r[8],
-        sl_giao: r[9], nguyen_cong: r[10], tg: r[11],
-      }));
-      if (!moi.length) throw new Error('File không có dòng dữ liệu nào');
-      dong = moi; ve(); toast(`Đã đọc ${moi.length} dòng từ Excel. Kiểm tra rồi bấm Tạo phiếu.`);
-    } catch (err) { toast('Không đọc được file: ' + thongBaoLoi(err), true); }
     e.target.value = '';
+    try {
+      const kq = await docFileExcel(f);
+      if (!kq.phieu.length) throw new Error('File không có dòng dữ liệu nào');
+      if (kq.phieu.length > 1) {
+        if (await hoi('File có nhiều phiếu', `File này có <b>${kq.phieu.length}</b> phiếu. Chuyển sang màn hình nhập nhiều phiếu để tạo một lần?`, 'Chuyển')) {
+          S.nhapTam = { ...kq, tenFile: f.name }; location.hash = '#/phieu/nhap';
+        }
+        return;
+      }
+      const p = kq.phieu[0];
+      const dat = (id, v) => { if (v !== undefined && v !== null && String(v).trim() !== '') $(id).value = v; };
+      dat('#p-lenh', oChu(p.dau.so_lenh_kh)); dat('#p-th', oChu(p.dau.nguoi_thuc_hien_du_kien)); dat('#p-gc', oChu(p.dau.ghi_chu));
+      dat('#p-ngay', oNgay(p.dau.ngay_lap)); dat('#p-han', oNgay(p.dau.tien_do_hoan_thanh)); dat('#p-xln', oNgay(p.dau.ngay_xl_nhiet));
+      dat('#p-thang', parseInt(p.dau.thang_kh, 10) || ''); dat('#p-nam', parseInt(p.dau.nam_kh, 10) || ''); dat('#p-tuan', parseInt(p.dau.tuan_kh, 10) || '');
+      if (boDau(p.dau.uu_tien) && !['0', 'khong', 'thuong'].includes(boDau(p.dau.uu_tien))) $('#p-ut').value = 'khan_cap';
+      let sp = '';
+      dong = p.dong.map((d, i) => { sp = d.ten_san_pham || sp; return { ...d, ten_san_pham: sp, stt: i + 1 }; });
+      ve(); kiemTra();
+      toast(`Đã đọc ${dong.length} dòng từ Excel. Kiểm tra rồi bấm Tạo phiếu.`);
+    } catch (err) { toast('Không đọc được file: ' + thongBaoLoi(err), true); }
   };
-  $('#p-luu').onclick = (e) => {
+  // Kiểm tra bảng hiện tại; trả về dữ liệu sẵn sàng lưu hoặc null nếu còn lỗi
+  function kiemTra() {
     docBang();
-    const loi = [];
     const sach = dong.filter((d) => Object.entries(d).some(([k, v]) => k !== 'stt' && String(v ?? '').trim()));
-    sach.forEach((d, i) => {
-      const n = i + 1;
-      if (!String(d.ten_san_pham || '').trim()) loi.push(`Dòng ${n}: thiếu tên sản phẩm`);
-      if (!String(d.chi_tiet || '').trim()) loi.push(`Dòng ${n}: thiếu chi tiết`);
-      const sl = Number(d.sl_giao);
-      if (!Number.isInteger(sl) || sl <= 0) loi.push(`Dòng ${n}: SL phải là số nguyên dương`);
-      d._nc = [];
-      const tgs = String(d.tg || '').split(';').map((x) => x.trim());
-      String(d.nguyen_cong || '').split(';').map((x) => x.trim()).filter(Boolean).forEach((ten, j) => {
-        const nc = timNC(ten);
-        if (!nc) loi.push(`Dòng ${n}: nguyên công "${ten}" không có trong danh mục`);
-        else if (d._nc.some((z) => z.id === nc.id)) loi.push(`Dòng ${n}: nguyên công "${ten}" bị lặp`);
-        else d._nc.push({ id: nc.id, tg: tgs[j] ? Number(tgs[j]) : null });
-      });
+    const thieu = new Map();
+    const p = { dau: {}, dong: sach.map((d) => ({ ...Object.fromEntries(COT_DONG.map((k) => [k, String(d[k] ?? '').trim()])) })) };
+    const kt = kiemTraPhieu(p, thieu, false);
+    veNCThieu($('#p-thieu'), thieu, {
+      thayThe: (cu, moi) => { docBang(); thayNCTrongDong(dong, cu, moi); ve(); kiemTra(); },
+      daThem: () => { $('#dl-nc').innerHTML = S.dm.nc.map((n) => `<option value="${esc(n.ten)}">`).join(''); kiemTra(); },
     });
-    if (!sach.length) loi.push('Phiếu chưa có dòng nào');
+    const loi = kt.loi.map((x) => x.replace('Phiếu không có dòng công việc nào', 'Phiếu chưa có dòng nào'));
+    if (thieu.size) loi.push(`Còn ${thieu.size} nguyên công chưa có trong danh mục (xem khung ở trên)`);
     $('#p-loi').innerHTML = loi.length ? `<div class="loi">${loi.map(esc).join('<br>')}</div>` : '';
-    if (loi.length) return;
+    return loi.length ? null : kt;
+  }
+  $('#p-luu').onclick = (e) => {
+    const kt = kiemTra();
+    if (!kt) return;
     chay(e.target, async () => {
       const giaTri = (id) => $(id).value.trim() || null;
-      const p = await q(sb.from('phieu_giao_viec').insert({
+      const dau = {
         so_lenh_kh: giaTri('#p-lenh'), ngay_lap: $('#p-ngay').value || hn, tien_do_hoan_thanh: giaTri('#p-han'), ngay_xl_nhiet: giaTri('#p-xln'),
         uu_tien: $('#p-ut').value, thang_kh: Number($('#p-thang').value) || null, nam_kh: Number($('#p-nam').value) || null,
         tuan_kh: Number($('#p-tuan').value) || null, nguoi_thuc_hien_du_kien: giaTri('#p-th'), ghi_chu: giaTri('#p-gc'),
-      }).select().single());
-      try {
-        const dongMoi = await q(sb.from('dong_cong_viec').insert(sach.map((d, i) => ({
-          phieu_id: p.id, stt: i + 1, ten_san_pham: String(d.ten_san_pham).trim(), chi_tiet: String(d.chi_tiet).trim(),
-          dvt: d.dvt || null, vat_lieu: d.vat_lieu || null, quy_cach: d.quy_cach || null, dang_vt: d.dang_vt || null,
-          noi_cap: d.noi_cap || null, ngay_cap: d.ngay_cap || null, sl_giao: Number(d.sl_giao),
-        }))).select('id, stt'));
-        const ncRows = [];
-        dongMoi.forEach((dm) => sach[dm.stt - 1]._nc.forEach((x, j) => ncRows.push({ dong_cv_id: dm.id, nguyen_cong_id: x.id, thu_tu: j + 1, tg_dinh_muc_phut: x.tg && x.tg > 0 ? x.tg : null })));
-        if (ncRows.length) await q(sb.from('dong_cv_nguyen_cong').insert(ncRows));
-      } catch (err) {
-        await sb.from('phieu_giao_viec').delete().eq('id', p.id);
-        throw err;
-      }
+      };
+      const [r] = await q(sb.rpc('tao_nhieu_phieu', { p_ds: [{ phieu: dau, dong: kt.dong }] }));
       S.dongMo = null;
-      toast(`Đã tạo phiếu ${p.so_phieu}`);
-      location.hash = '#/phieu/' + p.id;
+      toast(`Đã tạo phiếu ${r.r_so_phieu}`);
+      location.hash = '#/phieu/' + r.r_id;
     });
   };
 }
