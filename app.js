@@ -2667,6 +2667,15 @@ async function kiemTraBanMoi() {
     location.reload();
   } catch (e) { /* mất mạng thì thôi */ }
 }
+// Chẩn đoán tràn ngang trên máy thật: mở app với ?kiemtra=1
+function chanDoanTran() {
+  const W = document.documentElement.clientWidth;
+  const ds = [...document.querySelectorAll('body *')].map((e) => [e, e.getBoundingClientRect()])
+    .filter(([e, r]) => r.width > 0 && r.right > W + 1).map(([e, r]) => `${e.tagName.toLowerCase()}${e.id ? '#' + e.id : ''}.${String(e.className || '').split(' ').join('.')} phải=${Math.round(r.right)} rộng=${Math.round(r.width)}`);
+  let el = $('#chan-doan'); if (!el) { el = document.createElement('div'); el.id = 'chan-doan'; document.body.appendChild(el); }
+  el.textContent = `màn hình ${window.innerWidth} · trang ${W} · cuộn ${document.documentElement.scrollWidth} · ${navigator.userAgent.slice(0, 80)}\n` + (ds.slice(0, 12).join('\n') || 'Không có phần tử nào tràn');
+}
+if (/[?&]kiemtra=1/.test(location.search)) { setInterval(chanDoanTran, 1500); }
 if (!window.__SB_TEST__) { kiemTraBanMoi(); setInterval(kiemTraBanMoi, 10 * 60 * 1000); }
 
 khoiDong();

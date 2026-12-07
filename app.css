@@ -378,3 +378,17 @@ input::-webkit-date-and-time-value { text-align: left; }
   .hang-loc .nhanh .btn { flex: 1 1 auto; }
   .dau-trang > .row { width: 100%; }
 }
+
+/* Sửa lỗi trên iPhone: số thứ tự che tiêu đề thẻ báo cáo; chống tràn ngang */
+.card.the-bc { padding-left: 52px; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+@media (max-width: 899px) {
+  #topbar, #nav, main { max-width: 100vw; overflow-x: clip; }
+  #topbar .brand { flex: none; }
+  .top-phai { flex: 0 1 auto; justify-content: flex-end; }
+}
+@media (max-width: 430px) {
+  #who-m { display: none; }
+}
+#chan-doan { position: fixed; left: 6px; right: 6px; bottom: 6px; z-index: 99; background: #111; color: #0f0; font: 12px/1.4 monospace;
+  padding: 8px; border-radius: 8px; max-height: 40vh; overflow: auto; white-space: pre-wrap; }
