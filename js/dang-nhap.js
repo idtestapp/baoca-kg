@@ -1,0 +1,139 @@
+/* App Báo ca – XN Khuôn gá · Đăng nhập, giao diện sáng/tối */
+'use strict';
+
+/* ---------- Đăng nhập ---------- */
+let hetGioTimer = null;
+function datLaiHetGio() {
+  clearTimeout(hetGioTimer);
+  hetGioTimer = setTimeout(async () => {
+    if (S.me) { await sb.auth.signOut(); toast('Đã tự đăng xuất do lâu không thao tác'); location.hash = ''; khoiDong(); }
+  }, CAU_HINH.phutTuDangXuat * 60 * 1000);
+}
+['click', 'keydown', 'touchstart'].forEach((ev) => document.addEventListener(ev, datLaiHetGio, { passive: true }));
+
+function manHinhDangNhap(loi = '') {
+  S.me = null;
+  $('#nav').innerHTML = '';
+  $('#who').innerHTML = ''; $('#who-m').innerHTML = '';
+  document.body.classList.add('dang-xuat');
+  $('#main').innerHTML = `<div class="login card">
+    <h1>Đăng nhập</h1>
+    ${loi ? `<div class="loi">${esc(loi)}</div>` : ''}
+    <form id="f-dn">
+      <label class="f"><span>Mã nhân viên</span><input type="text" id="dn-ma" autocomplete="username" autocapitalize="characters" required></label>
+      <label class="f"><span>Mật khẩu</span><input type="password" id="dn-mk" autocomplete="current-password" required></label>
+      <button class="btn chinh full" type="submit">Đăng nhập</button>
+    </form>
+    <p class="muted">Quên mật khẩu: nhờ quản trị đặt lại.</p></div>`;
+  $('#dn-ma').focus();
+  $('#f-dn').onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = $('button', e.target);
+    const ma = $('#dn-ma').value.trim().toLowerCase();
+    await chay(btn, async () => {
+      const { error } = await sb.auth.signInWithPassword({ email: ma + CAU_HINH.duoiEmail, password: $('#dn-mk').value });
+      if (error) throw error;
+      await khoiDong();
+    });
+  };
+}
+
+async function taiDanhMuc() {
+  const [nv, may, nc, ca, ld, ch, nhom, to, loi] = await Promise.all([
+    q(sb.from('nhan_vien').select('id, ma_nv, ho_ten, vai_tro, dang_lam, phai_doi_mat_khau, nhom_id, to_id, loai_ld, he_so, dien_giai').order('ma_nv')),
+    q(sb.from('may_moc').select('*').order('ma_may')),
+    q(sb.from('nguyen_cong').select('*').order('thu_tu', { nullsFirst: false })),
+    q(sb.from('ca_lam_viec').select('*').order('gio_bat_dau')),
+    q(sb.from('ly_do_dung').select('*').order('id')),
+    q(sb.from('cau_hinh').select('*')),
+    q(sb.from('nhom').select('*').order('thu_tu', { nullsFirst: false })),
+    q(sb.from('to_sx').select('*').order('ten')),
+    q(sb.from('nguyen_nhan_loi').select('*').order('thu_tu', { nullsFirst: false })),
+  ]);
+  S.dm = { nv, may, nc, ca, ld, nhom, to, loi, ch: Object.fromEntries(ch.map((r) => [r.khoa, r.gia_tri])) };
+}
+
+async function khoiDong() {
+  try {
+    const { data } = await sb.auth.getSession();
+    if (!data.session) return manHinhDangNhap();
+    const uid = data.session.user.id;
+    const me = await q(sb.from('nhan_vien').select('*').eq('id', uid).maybeSingle());
+    if (!me) { await sb.auth.signOut(); return manHinhDangNhap('Tài khoản chưa có hồ sơ nhân viên. Báo quản trị.'); }
+    if (!me.dang_lam) { await sb.auth.signOut(); return manHinhDangNhap('Tài khoản đã ngừng hoạt động.'); }
+    S.me = me;
+    await taiDanhMuc();
+    veNguoiDung(me);
+    document.body.classList.remove('dang-xuat');
+    datLaiHetGio();
+    if (me.phai_doi_mat_khau) return manHinhDoiMatKhau(true);
+    veNav();
+    dieuHuong();
+  } catch (e) {
+    console.error(e);
+    $('#main').innerHTML = `<div class="loi">${esc(thongBaoLoi(e))}</div><button class="btn" onclick="location.reload()">Tải lại</button>`;
+  }
+}
+
+function manHinhDoiMatKhau(batBuoc) {
+  if (batBuoc) $('#nav').innerHTML = '';
+  $('#main').innerHTML = `<div class="login card"><h1>Đổi mật khẩu</h1>
+    ${batBuoc ? '<div class="tin">Lần đầu đăng nhập, bạn cần đặt mật khẩu mới.</div>' : ''}
+    <form id="f-mk">
+      <label class="f"><span>Mật khẩu mới (tối thiểu 6 ký tự)</span><input type="password" id="mk1" autocomplete="new-password" required minlength="6"></label>
+      <label class="f"><span>Nhập lại mật khẩu mới</span><input type="password" id="mk2" autocomplete="new-password" required minlength="6"></label>
+      <button class="btn chinh full" type="submit">Lưu mật khẩu</button>
+    </form></div>`;
+  $('#f-mk').onsubmit = async (e) => {
+    e.preventDefault();
+    const a = $('#mk1').value, b = $('#mk2').value;
+    if (a !== b) return toast('Hai mật khẩu không khớp', true);
+    await chay($('button', e.target), async () => {
+      const { error } = await sb.auth.updateUser({ password: a });
+      if (error) throw error;
+      await q(sb.rpc('da_doi_mat_khau'));
+      S.me.phai_doi_mat_khau = false;
+      toast('Đã đổi mật khẩu');
+      veNav();
+      location.hash = '#/bao-ca';
+      dieuHuong();
+    });
+  };
+}
+
+/* ---------- Giao diện sáng / tối ---------- */
+const ICON = {
+  baoCa: '<path d="M9 4h6v3H9zM7 5H5v16h14V5h-2"/><path d="M9 12h6M9 16h4"/>',
+  duyet: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 10"/>',
+  phieu: '<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
+  quanTri: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  baoCao: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  taiKhoan: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+  mat: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  trang: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+  lamMoi: '<path d="M20 11a8 8 0 0 0-14.6-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.6 4.5L20 16m0 4v-4h-4"/>',
+};
+const svg = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
+function datGiaoDien(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem('giao-dien', t); } catch (e) { /* bỏ qua */ }
+  const nut = $('#doi-giao-dien');
+  nut.innerHTML = svg(t === 'toi' ? 'mat' : 'trang');
+  nut.title = t === 'toi' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối';
+  document.querySelector('meta[name=theme-color]').content = t === 'toi' ? '#0b1723' : '#f4efe4';
+}
+datGiaoDien(document.documentElement.dataset.theme === 'toi' ? 'toi' : 'sang');
+// Chiều cao thanh trên, để menu dính ngay bên dưới trên điện thoại
+new ResizeObserver(() => document.documentElement.style.setProperty('--cao-top', $('#topbar').offsetHeight + 'px')).observe($('#topbar'));
+$('#doi-giao-dien').onclick = () => datGiaoDien(document.documentElement.dataset.theme === 'toi' ? 'sang' : 'toi');
+$('#lam-moi').innerHTML = svg('lamMoi');
+$('#lam-moi').onclick = () => lamMoi();
+
+function veNguoiDung(me) {
+  const vai = me.vai_tro.map((v) => VAI_TRO[v]).join(', ');
+  const chu = (me.ho_ten.replace(/\(.*?\)/g, ' ').trim().split(/\s+/).pop() || me.ma_nv).charAt(0).toUpperCase();
+  $('#who').innerHTML = `<span class="avatar">${esc(chu)}</span><div class="ten"><b>${esc(me.ho_ten)}</b><small>${esc(me.ma_nv)} · ${esc(vai)}</small></div>
+    <button id="who-out" title="Đăng xuất">Đăng xuất</button>`;
+  $('#who-m').innerHTML = `<b>${esc(me.ho_ten)}</b>${esc(me.ma_nv)} · ${esc(vai)}`;
+  $('#who-out').onclick = async () => { await sb.auth.signOut(); location.hash = ''; manHinhDangNhap(); };
+}

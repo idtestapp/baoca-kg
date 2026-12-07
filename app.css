@@ -402,3 +402,9 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .grid2 > label.f:has(> input[type=date]), .grid3 > label.f:has(> input[type=date]) { grid-column: 1 / -1; }
   .hang-loc label.f:has(> input[type=date]) { flex-basis: 100%; }
 }
+
+/* Môi trường thử: dải cảnh báo luôn hiện để không nhầm với bản thật */
+html[data-moi-truong="thu"] body::before { content: "MÔI TRƯỜNG THỬ – số liệu ở đây không phải số thật"; position: fixed; top: 0; left: 50%; transform: translateX(-50%); z-index: 1000;
+  pointer-events: none; white-space: nowrap; max-width: 96vw; overflow: hidden; text-overflow: ellipsis;
+  background: #b45309; color: #fff; font-size: 12px; font-weight: 600; padding: 3px 12px; border-radius: 0 0 8px 8px; }
+@media print { html[data-moi-truong="thu"] body::before { content: "BẢN THỬ"; position: static; } }
