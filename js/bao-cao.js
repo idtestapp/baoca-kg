@@ -345,7 +345,12 @@ async function bcTongHopCN() {
       { t: 'Chưa duyệt', k: 'cho', n: true, h: (r) => (r.cho ? `<span class="badge cho_duyet">${r.cho}</span>` : '') },
     ];
     const t = (k) => dong.reduce((s, r) => s + so(r[k]), 0);
-    $('#bc-nd').innerHTML = `${t('cho') ? `<div class="canh-bao small">Còn ${t('cho')} báo ca chưa duyệt trong tháng; số liệu bên dưới chưa tính các báo ca này.</div>` : ''}<p class="muted small goi-y-bam">Bấm vào một dòng để xem chi tiết.</p><div id="bc-bang"></div>`;
+    const coMat = new Set(dong.map((r) => r.id));
+    const demTT = (tt) => bc.filter((b) => b.trang_thai === tt && coMat.has(b.nhan_vien_id)).length;
+    const chiTiet = [[demTT('cho_duyet'), 'chờ duyệt'], [demTT('nhap'), 'còn nháp (công nhân chưa gửi)'], [demTT('tra_lai'), 'bị trả lại chưa gửi lại']]
+      .filter(([n]) => n).map(([n, ten]) => `${fmtSo(n)} ${ten}`).join(', ');
+    $('#bc-nd').innerHTML = `${t('cho') ? `<div class="canh-bao small">Còn ${t('cho')} báo ca chưa duyệt trong tháng: ${chiTiet}. Số liệu bên dưới chưa tính các báo ca này.
+      Số ở mục Duyệt chỉ đếm báo ca đã gửi lên đang chờ duyệt (mọi tháng) cộng yêu cầu sửa.</div>` : ''}<p class="muted small goi-y-bam">Bấm vào một dòng để xem chi tiết.</p><div id="bc-bang"></div>`;
     veBang($('#bc-bang'), cot, dong, { tong: { ngay: fmtSo(t('ngay')), cong: fmtGio(t('cong')), may: fmtGio(t('may')), ok: fmtSo(t('ok')), ng: fmtSo(t('ng')), dung: fmtGio(t('dung')), cho: fmtSo(t('cho')) },
       moDong: (r) => moChiTiet({ tieu: `${r.ma} · ${r.ten}`, phu: `Tháng ${L.thang.slice(5)}/${L.thang.slice(0, 4)} · gia công, dừng/chờ: báo ca đã duyệt; tab Báo ca: mọi trạng thái`, gop: 'ngay',
         gc: gc.filter((g) => g.nhan_vien_id === r.id && g.trang_thai === 'da_duyet'), dung: dung.filter((d) => d.nhan_vien_id === r.id && d.trang_thai === 'da_duyet'), bc: bc.filter((b) => b.nhan_vien_id === r.id) }) });
