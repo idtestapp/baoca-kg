@@ -74,13 +74,31 @@ async function layHet(taoQuery, { giam = false, sapXep = null } = {}) {
   return out;
 }
 const theoNgayId = (a, b) => (a.ngay_bao_ca < b.ngay_bao_ca ? -1 : a.ngay_bao_ca > b.ngay_bao_ca ? 1 : a.id - b.id);
+/* Tải một khoảng ngày lớn: chia thành nhiều đoạn ngày, tải song song (mỗi đoạn vẫn phân trang theo id).
+   Thay vì 20–30 lần gọi nối tiếp nhau, chỉ mất khoảng 4–5 lượt chờ. taoQuery(tu, den) trả về truy vấn đã lọc ngày. */
+async function layTheoNgay(taoQuery, tu, den, { sapXep = theoNgayId, soDoan = 24, songSong = 6 } = {}) {
+  const soNgay = Math.round((new Date(den + 'T00:00:00Z') - new Date(tu + 'T00:00:00Z')) / 864e5) + 1;
+  if (!(soNgay > 1)) return layHet(() => taoQuery(tu, den), { sapXep });
+  const buoc = Math.max(1, Math.ceil(soNgay / soDoan));
+  const doan = [];
+  for (let d = tu; d <= den; d = congNgay(d, buoc)) { const c = congNgay(d, buoc - 1); doan.push([d, c < den ? c : den]); }
+  const kq = new Array(doan.length);
+  let tiep = 0;
+  const tho = async () => { while (tiep < doan.length) { const i = tiep++; kq[i] = await layHet(() => taoQuery(doan[i][0], doan[i][1])); } };
+  await Promise.all(Array.from({ length: Math.min(songSong, doan.length) }, tho));
+  const out = kq.flat();
+  if (sapXep) out.sort(sapXep);
+  return out;
+}
 
 // Ngày giờ: luôn ngày trước, tháng sau, năm đủ 4 số, rồi đến giờ (vd 30/11/2026 14:07)
+// Việt Nam cố định UTC+7, không đổi giờ theo mùa: cộng 7 giờ rồi đọc theo UTC (nhanh hơn Intl nhiều lần khi in hàng chục nghìn dòng).
 function gioVN(ts) {
   if (!ts) return '';
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ts)).map((x) => [x.type, x.value]));
-  return `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}`;
+  const d = new Date(new Date(ts).getTime() + 7 * 36e5);
+  if (isNaN(d)) return '';
+  const h = (n) => String(n).padStart(2, '0');
+  return `${h(d.getUTCDate())}/${h(d.getUTCMonth() + 1)}/${d.getUTCFullYear()} ${h(d.getUTCHours())}:${h(d.getUTCMinutes())}`;
 }
 
 /* Ô chọn ngày/tháng luôn hiện dd/mm/yyyy (hoặc mm/yyyy), không phụ thuộc ngôn ngữ của trình duyệt hay máy.

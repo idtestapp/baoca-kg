@@ -36,9 +36,13 @@ function LBC() {
 }
 function luuLBC() { try { sessionStorage.setItem('loc-bc', JSON.stringify(S.locBC)); } catch (e) { /* bỏ qua */ } }
 
-const layGC = (tu, den, nv) => layHet(() => { let x = sb.from('v_gia_cong').select('*').gte('ngay_bao_ca', tu).lte('ngay_bao_ca', den); if (nv) x = x.eq('nhan_vien_id', nv); return x; }, { sapXep: theoNgayId });
-const layDung = (tu, den, nv) => layHet(() => { let x = sb.from('v_dung').select('*').gte('ngay_bao_ca', tu).lte('ngay_bao_ca', den); if (nv) x = x.eq('nhan_vien_id', nv); return x; }, { sapXep: theoNgayId });
-const layBC = (tu, den) => layHet(() => sb.from('bao_ca').select('id, nhan_vien_id, ngay_bao_ca, ca_id, gio_cong_phut, trang_thai').gte('ngay_bao_ca', tu).lte('ngay_bao_ca', den), { sapXep: theoNgayId });
+// Một công nhân: ít dòng, tải một lượt. Cả xí nghiệp: chia theo ngày, tải song song.
+const layKhoang = (bang, cot, tu, den, nv) => (nv
+  ? layHet(() => sb.from(bang).select(cot).gte('ngay_bao_ca', tu).lte('ngay_bao_ca', den).eq('nhan_vien_id', nv), { sapXep: theoNgayId })
+  : layTheoNgay((a, b) => sb.from(bang).select(cot).gte('ngay_bao_ca', a).lte('ngay_bao_ca', b), tu, den));
+const layGC = (tu, den, nv) => layKhoang('v_gia_cong', '*', tu, den, nv);
+const layDung = (tu, den, nv) => layKhoang('v_dung', '*', tu, den, nv);
+const layBC = (tu, den) => layKhoang('bao_ca', 'id, nhan_vien_id, ngay_bao_ca, ca_id, gio_cong_phut, trang_thai', tu, den, null);
 async function nhomTaiNgay(ngay) {
   const ds = await q(sb.rpc('nhan_vien_tai_ngay', { p_ngay: ngay }));
   return Object.fromEntries((ds || []).map((x) => [x.nhan_vien_id, x]));
@@ -67,8 +71,11 @@ function taiExcel(tenFile, sheets) {
 }
 
 // Bảng có sắp xếp theo cột. cot: [{t, k, n (số), v: row => giá trị, h: row => html}]
+// Bảng dài chỉ vẽ trước BUOC_BANG hàng (vẽ hàng chục nghìn hàng làm trình duyệt đứng vài giây);
+// sắp xếp, tổng, Excel và bản in vẫn tính trên toàn bộ dữ liệu.
+const BUOC_BANG = 500;
 function veBang(el, cot, dong, { tong = null, rong = 'Không có dữ liệu trong kỳ.', moDong = null } = {}) {
-  let sx = null, giam = true;
+  let sx = null, giam = true, hien = BUOC_BANG;
   const gt = (c, r) => (c.v ? c.v(r) : r[c.k]);
   const ve = () => {
     const ds = [...dong];
@@ -77,8 +84,12 @@ function veBang(el, cot, dong, { tong = null, rong = 'Không có dữ liệu tro
       ds.sort((a, b) => { const x = gt(c, a), y = gt(c, b); const r = c.n ? so(x) - so(y) : String(x ?? '').localeCompare(String(y ?? ''), 'vi'); return giam ? -r : r; });
     }
     el.innerHTML = `<div class="scroll"><table class="t bang-bc"><tr>${cot.map((c, i) => `<th class="${c.n ? 'n' : ''}" data-sx="${i}" title="Bấm để sắp xếp">${c.t}${sx === i ? (giam ? ' ↓' : ' ↑') : ''}</th>`).join('')}</tr>
-      ${ds.map((r, i) => `<tr ${moDong ? `class="dong-bam" data-i="${i}" title="Bấm để xem chi tiết"` : ''}>${cot.map((c, j) => `<td class="${c.n ? 'n' : ''}${j === 0 ? ' cot-dau' : ''}" data-nhan="${esc(c.t)}">${c.h ? c.h(r) : esc(c.n ? fmtSo(gt(c, r)) : gt(c, r))}</td>`).join('')}</tr>`).join('') || `<tr class="dong-rong"><td colspan="${cot.length}" class="muted">${rong}</td></tr>`}
-      ${tong && ds.length ? `<tr class="dong-tong">${cot.map((c, i) => `<td class="${c.n ? 'n' : ''}${i === 0 ? ' cot-dau' : ''}" data-nhan="${esc(c.t)}">${i === 0 ? 'Tổng' : tong[c.k] !== undefined ? tong[c.k] : ''}</td>`).join('')}</tr>` : ''}</table></div>`;
+      ${ds.slice(0, hien).map((r, i) => `<tr ${moDong ? `class="dong-bam" data-i="${i}" title="Bấm để xem chi tiết"` : ''}>${cot.map((c, j) => `<td class="${c.n ? 'n' : ''}${j === 0 ? ' cot-dau' : ''}" data-nhan="${esc(c.t)}">${c.h ? c.h(r) : esc(c.n ? fmtSo(gt(c, r)) : gt(c, r))}</td>`).join('')}</tr>`).join('') || `<tr class="dong-rong"><td colspan="${cot.length}" class="muted">${rong}</td></tr>`}
+      ${tong && ds.length ? `<tr class="dong-tong">${cot.map((c, i) => `<td class="${c.n ? 'n' : ''}${i === 0 ? ' cot-dau' : ''}" data-nhan="${esc(c.t)}">${i === 0 ? 'Tổng' : tong[c.k] !== undefined ? tong[c.k] : ''}</td>`).join('')}</tr>` : ''}</table></div>
+      ${ds.length > hien ? `<div class="row bang-them"><span class="muted small">Đang hiện ${fmtSo(hien)}/${fmtSo(ds.length)} hàng</span>
+        <button class="btn nho" data-them="${hien + BUOC_BANG * 4}">Hiện thêm ${fmtSo(Math.min(BUOC_BANG * 4, ds.length - hien))} hàng</button>
+        <button class="btn nho" data-them="${ds.length}">Hiện hết</button></div>` : ''}`;
+    $$('[data-them]', el).forEach((b) => { b.onclick = () => { hien = Number(b.dataset.them); ve(); }; });
     $$('[data-sx]', el).forEach((th) => { th.onclick = () => { const i = Number(th.dataset.sx); if (sx === i) giam = !giam; else { sx = i; giam = !!cot[i].n; } ve(); }; });
     if (moDong) $$('tr[data-i]', el).forEach((tr) => { tr.onclick = (e) => { if (!e.target.closest('a')) moDong(ds[Number(tr.dataset.i)]); }; });
   };
@@ -206,12 +217,14 @@ async function bcPhieuThang() {
     const nguoi = ids.map((id) => S.dm.nv.find((n) => n.id === id) || { id, ma_nv: '', ho_ten: '' }).sort((a, b) => a.ma_nv.localeCompare(b.ma_nv));
     if (!nguoi.length) { $('#bc-nd').innerHTML = '<div class="card muted">Không có báo ca nào trong tháng này.</div>'; S.xuatExcel = null; return; }
     const [y, m] = L.thang.split('-');
-    const dongCua = (id) => [
-      ...gc.filter((g) => g.nhan_vien_id === id).map((g) => ({ ngay: g.ngay_bao_ca, th: 0, sp: g.ten_san_pham, nd: `${g.chi_tiet} – ${g.ten_nguyen_cong}`, may: g.ma_may,
+    const theoNV = (ds) => { const m = new Map(); for (const x of ds) { if (!m.has(x.nhan_vien_id)) m.set(x.nhan_vien_id, []); m.get(x.nhan_vien_id).push(x); } return m; };
+    const gcNV = theoNV(gc), dungNV = theoNV(dung), daCo = new Map();
+    const dongCua = (id) => daCo.get(id) || daCo.set(id, [
+      ...(gcNV.get(id) || []).map((g) => ({ ngay: g.ngay_bao_ca, th: 0, sp: g.ten_san_pham, nd: `${g.chi_tiet} – ${g.ten_nguyen_cong}`, may: g.ma_may,
         sl: g.sl_giao, ngayPhieu: g.ngay_lap, soPhieu: g.so_phieu, dm: g.tg_dinh_muc_phut, ok: g.sl_ok, ng: g.sl_ng, bb: g.so_bien_ban, loi: g.sl_ng ? fmtNgCT(g.ng_chi_tiet) : '', tg: g.phut_may, xn: xacNhanTC(g), bc: g.bao_ca_id, tt: g.trang_thai, nv: id })),
-      ...dung.filter((d) => d.nhan_vien_id === id).map((d) => ({ ngay: d.ngay_bao_ca, th: 1, sp: '', nd: `${d.loai === 'dung_may' ? 'Dừng máy' : 'Chờ việc'}: ${d.ly_do}${d.ghi_chu ? ' (' + d.ghi_chu + ')' : ''} – ${d.phut} phút`,
+      ...(dungNV.get(id) || []).map((d) => ({ ngay: d.ngay_bao_ca, th: 1, sp: '', nd: `${d.loai === 'dung_may' ? 'Dừng máy' : 'Chờ việc'}: ${d.ly_do}${d.ghi_chu ? ' (' + d.ghi_chu + ')' : ''} – ${d.phut} phút`,
         may: d.ma_may || '', xn: xacNhanTC(d), bc: d.bao_ca_id, tt: d.trang_thai, nv: id })),
-    ].sort((a, b) => a.ngay.localeCompare(b.ngay) || a.th - b.th);
+    ].sort((a, b) => (a.ngay < b.ngay ? -1 : a.ngay > b.ngay ? 1 : a.th - b.th))).get(id);
     const trang = (n) => {
       const ds = dongCua(n.id);
       const x = mapNV[n.id] || {};
