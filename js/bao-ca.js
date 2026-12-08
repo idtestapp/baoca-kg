@@ -26,8 +26,9 @@ async function danhSachBaoCa() {
     ${duyet ? `<div class="row" style="margin-bottom:10px"><input type="search" id="loc-bc" class="grow" placeholder="Lọc theo tên, mã NV, trạng thái…"></div>` : ''}
     <div id="ds-bc">${ds.length ? '' : '<div class="card muted">Chưa có báo ca nào.</div>'}</div>`;
   const ve = (loc = '') => {
-    const l = loc.toLowerCase();
-    $('#ds-bc').innerHTML = ds.filter((b) => !l || `${tenNV(b.nhan_vien_id)} ${maNV(b.nhan_vien_id)} ${TRANG_THAI[b.trang_thai]}`.toLowerCase().includes(l))
+    // Tìm không cần dấu, nhiều từ (vd "nguyen an cho")
+    const tu = boDau(loc).split(' ').filter(Boolean);
+    $('#ds-bc').innerHTML = ds.filter((b) => { if (!tu.length) return true; const c = boDau(`${tenNV(b.nhan_vien_id)} ${maNV(b.nhan_vien_id)} ${TRANG_THAI[b.trang_thai]} ${ngayVN(b.ngay_bao_ca)} ${tenCa(b.ca_id)}`); return tu.every((w) => c.includes(w)); })
       .map((b) => {
         const t = tongBaoCa(b);
         return `<div class="card click" data-id="${b.id}">

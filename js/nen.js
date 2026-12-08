@@ -196,11 +196,15 @@ async function q(promise) {
 }
 // Lỗi "đã chuyển màn hình" không phải lỗi thật: bỏ qua, không báo
 window.addEventListener('unhandledrejection', (e) => { if (e.reason && e.reason.daRoi) e.preventDefault(); });
+// Chạy một thao tác từ nút bấm: nút bị khóa và hiện vòng quay trong lúc chạy, bấm thêm lần nữa cũng không chạy lại
 async function chay(btn, fn) {
-  if (btn) btn.disabled = true;
+  if (btn) {
+    if (btn.dataset.dangChay) return undefined;
+    btn.dataset.dangChay = '1'; btn.disabled = true; btn.classList.add('dang-chay'); btn.setAttribute('aria-busy', 'true');
+  }
   try { return await fn(); }
   catch (e) { if (e && e.daRoi) return undefined; console.error(e); toast(thongBaoLoi(e), true); return undefined; }
-  finally { if (btn) btn.disabled = false; }
+  finally { if (btn) { delete btn.dataset.dangChay; btn.disabled = false; btn.classList.remove('dang-chay'); btn.removeAttribute('aria-busy'); } }
 }
 const coVai = (v) => !!S.me && S.me.vai_tro.includes(v);
 const laQT = () => coVai('quan_tri');

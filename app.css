@@ -272,7 +272,9 @@ tr.dong-bam { cursor: pointer; }
 tr.dong-bam:hover td { background: var(--nhan-nhat); }
 
 @media print {
-  @page { size: A4 landscape; margin: 7mm; }
+  /* Số trang ở góc dưới bên phải mọi bản in (Trang 2/15) */
+  @page { size: A4 landscape; margin: 7mm 7mm 10mm;
+    @bottom-right { content: "Trang " counter(page) "/" counter(pages); font-family: Arial, sans-serif; font-size: 8pt; color: #555; vertical-align: top; padding-top: 2mm; } }
   body.dang-xem-in { overflow: visible !important; }
   body.dang-xem-in > *:not(#vung-in) { display: none !important; }
   body.dang-xem-in #vung-in { position: static; overflow: visible; background: #fff; display: block; }
@@ -489,10 +491,17 @@ body.dang-mo-nct { overflow: hidden; }
 /* Đang tìm trên máy chủ: làm mờ danh sách cũ */
 .dang-tim { opacity: .5; transition: opacity .15s; pointer-events: none; }
 .bang-them { margin-top: 10px; gap: 10px; align-items: center; flex-wrap: wrap; }
-.khoi-bang { content-visibility: auto; }
+.khoi-bang.da-dung { content-visibility: auto; }
 table.t.noi-tiep tr:last-child td { border-bottom: 1px solid var(--vien); }
 .ng-dau { flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 6px; }
 .ng-dau h2 { margin: 0; }
 .ng-nut { gap: 8px; flex-wrap: wrap; align-items: center; }
 .chon-nhan { display: flex; gap: 6px; align-items: center; font-size: 14px; cursor: pointer; }
 .chon-nhan input, input.chon-bu { width: 20px; height: 20px; accent-color: var(--nhan); flex: none; margin: 2px 0 0; }
+.thanh-chon { gap: 10px; align-items: center; flex-wrap: wrap; padding: 8px 12px; margin-bottom: 10px; border-radius: 10px; background: var(--the-2); border: 1px solid var(--vien); position: sticky; top: 8px; z-index: 5; }
+th.o-chon-cot, table.bang-bc input.chon-hang { width: 34px; }
+table.bang-bc input.chon-hang, th.o-chon-cot input { width: 18px; height: 18px; accent-color: var(--nhan); margin: 0; }
+/* Nút đang chạy: vòng quay nhỏ trước chữ, con trỏ chờ */
+.btn.dang-chay { cursor: progress; opacity: .85; }
+.btn.dang-chay::before { content: ''; display: inline-block; width: 13px; height: 13px; margin-right: 7px; vertical-align: -2px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: quay .7s linear infinite; }
+.canh-bao a.lien-ket { color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
