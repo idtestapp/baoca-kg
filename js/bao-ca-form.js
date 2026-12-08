@@ -17,15 +17,26 @@ async function moFormGiaCong(b, g, luu, chonSan = null) {
     : (d0 && d0.dong ? ((await chay(null, () => timDongMo('', [d0.dong], nvBC))) || [])[0] || null
       : chonSan ? ((await chay(null, () => timDongMo('', [chonSan.dong], nvBC))) || [])[0] || null : null);
   const tenBC = b.nhan_vien_id === S.me.id ? 'bạn' : tenNV(b.nhan_vien_id);
+  // Dòng mới: chọn sẵn máy người này vừa dùng (dòng cuối của báo ca này, không có thì lần báo ca gần nhất)
+  let mayGoiY = null;
+  if (!g && !(d0 && d0.may)) {
+    const cuoi = (b.bao_ca_gia_cong || []).slice().sort((x, y) => y.id - x.id)[0];
+    mayGoiY = cuoi ? cuoi.may_id : (((await q(sb.from('bao_ca_gia_cong').select('id, may_id, bao_ca!inner(nhan_vien_id)')
+      .eq('bao_ca.nhan_vien_id', nvBC).order('id', { ascending: false }).limit(1))) || [])[0] || {}).may_id || null;
+    if (mayGoiY && !S.dm.may.some((x) => x.id === mayGoiY && x.dang_dung)) mayGoiY = null;
+  }
+  const hang = chonSan && chonSan.n > 1 ? chonSan : null; // đang báo lần lượt nhiều việc
+  const cuoiHang = !hang || chonSan.i + 1 >= chonSan.n;
   let tienDo = [];
   const nhanDong = (d) => `${d.phieu_giao_viec?.uu_tien === 'khan_cap' ? '🔴 ' : ''}${d.chi_tiet} — ${d.ten_san_pham}`;
-  moModal(`<h3>${g ? 'Sửa dòng gia công' : 'Thêm dòng gia công'}</h3>${tinNhapDo(nd)}
+  moModal(`<h3>${g ? 'Sửa dòng gia công' : 'Thêm dòng gia công'}${hang ? ` <span class="muted small">· việc ${chonSan.i + 1}/${chonSan.n}</span>` : ''}</h3>${tinNhapDo(nd)}
     <label class="f"><span>Dòng công việc</span>
-      <input type="search" id="gc-tim" placeholder="Gõ tên chi tiết, sản phẩm, số phiếu, KH lệnh…" ${g ? 'disabled' : ''}>
-      <div class="pick ${g ? 'hide' : ''}" id="gc-ds"></div>
+      <input type="search" id="gc-tim" placeholder="Gõ tên chi tiết, sản phẩm, số phiếu, KH lệnh…" ${g ? 'disabled' : ''} class="${chonSan && dongChon ? 'hide' : ''}">
+      <div class="pick ${g || (chonSan && dongChon) ? 'hide' : ''}" id="gc-ds"></div>
       <div id="gc-dong" class="tin ${dongChon ? '' : 'hide'}"></div></label>
     <label class="f"><span>Nguyên công</span><select id="gc-nc"></select><div class="muted small" id="gc-con"></div><div class="muted small" id="gc-khoa"></div></label>
-    <label class="f"><span>Máy</span><select id="gc-may" class="tim">${g ? '' : '<option value="">— Gõ mã hoặc tên máy để tìm —</option>'}${S.dm.may.filter((m) => m.dang_dung || (g && m.id === g.may_id)).map((m) => `<option value="${m.id}" ${Number(gt('may', g?.may_id)) === m.id ? 'selected' : ''}>${esc(m.ma_may)} · ${esc(m.ten_may)}</option>`).join('')}</select></label>
+    <label class="f"><span>Máy</span><select id="gc-may" class="tim">${g ? '' : '<option value="">— Gõ mã hoặc tên máy để tìm —</option>'}${S.dm.may.filter((m) => m.dang_dung || (g && m.id === g.may_id)).map((m) => `<option value="${m.id}" ${Number(gt('may', g?.may_id ?? mayGoiY)) === m.id ? 'selected' : ''}>${esc(m.ma_may)} · ${esc(m.ten_may)}</option>`).join('')}</select>
+      ${mayGoiY ? '<div class="muted small">Đã chọn sẵn máy bạn vừa dùng; làm máy khác thì đổi.</div>' : ''}</label>
     <div class="grid3">
       <label class="f"><span>SL OK</span><input type="number" id="gc-ok" min="0" step="1" value="${esc(gt('ok', g ? g.sl_ok : 0))}" inputmode="numeric"></label>
       <label class="f"><span>SL NG</span><input type="number" id="gc-ng" min="0" step="1" value="${esc(gt('ng', g ? g.sl_ng : 0))}" inputmode="numeric"></label>
@@ -34,7 +45,8 @@ async function moFormGiaCong(b, g, luu, chonSan = null) {
     <label class="f ${Number(gt('ng', g?.sl_ng || 0)) > 0 ? '' : 'hide'}" id="gc-bb-wrap"><span>Số biên bản nhập phế (bắt buộc khi có NG)</span><input type="text" id="gc-bb" value="${esc(gt('bb', g?.so_bien_ban || ''))}"></label>
     <div class="o-loi hide" id="gc-loi"></div>
     <p class="muted small">Chưa xong chiếc nào trong ngày thì để OK = 0, NG = 0 và chỉ ghi phút máy (gia công dở).</p>
-    <div class="actions"><button class="btn chinh" id="gc-luu">Lưu</button><button class="btn" id="gc-huy">Hủy</button></div>`, (m) => {
+    <div class="actions"><button class="btn chinh" id="gc-luu">${hang && !cuoiHang ? `Lưu, sang việc tiếp (${chonSan.i + 2}/${chonSan.n})` : 'Lưu'}</button>
+      ${hang ? `<button class="btn" id="gc-bo-qua">${cuoiHang ? 'Bỏ qua việc này' : 'Bỏ qua, sang việc tiếp'}</button>` : ''}<button class="btn" id="gc-huy">${hang ? 'Dừng' : 'Hủy'}</button></div>`, (m) => {
     const veDs = () => {
       $('#gc-ds', m).innerHTML = dongs.map((d) => `<div data-d="${d.id}" class="${dongChon && dongChon.id === d.id ? 'on' : ''}">${esc(nhanDong(d))}${d.duoc_giao ? ' <span class="badge hoan_tat">được giao</span>' : ''}${d.cua_toi ? ' <span class="badge nhap">vừa làm</span>' : ''}
           <small>${esc(d.phieu_giao_viec.so_phieu)}${d.phieu_giao_viec.so_lenh_kh ? ' · KH ' + esc(d.phieu_giao_viec.so_lenh_kh) : ''} · giao ${d.sl_giao}</small></div>`).join('')
@@ -58,7 +70,9 @@ async function moFormGiaCong(b, g, luu, chonSan = null) {
     const veNC = async () => {
       if (!dongChon) { $('#gc-nc', m).innerHTML = '<option value="">— Chọn dòng công việc trước —</option>'; return; }
       $('#gc-dong', m).classList.remove('hide');
-      $('#gc-dong', m).innerHTML = `<b>${esc(dongChon.chi_tiet)}</b> — ${esc(dongChon.ten_san_pham)}<br><span class="small">${esc(dongChon.phieu_giao_viec?.so_phieu || '')} · giao ${dongChon.sl_giao}</span>`;
+      $('#gc-dong', m).innerHTML = `<b>${esc(dongChon.chi_tiet)}</b> — ${esc(dongChon.ten_san_pham)}<br><span class="small">${esc(dongChon.phieu_giao_viec?.so_phieu || '')} · giao ${dongChon.sl_giao}</span>`
+        + (!g && $('#gc-ds', m).classList.contains('hide') ? ' <button type="button" class="btn nho" id="gc-doi-dong">Đổi dòng khác</button>' : '');
+      if ($('#gc-doi-dong', m)) $('#gc-doi-dong', m).onclick = () => { $('#gc-ds', m).classList.remove('hide'); $('#gc-tim', m).classList.remove('hide'); $('#gc-doi-dong', m).remove(); $('#gc-tim', m).focus(); };
       tienDo = await q(sb.rpc('tien_do_dong', { p_dong_ids: [dongChon.id] }));
       // Nguyên công đã giao cho người khác (khoa) không chọn được; dòng cũ đang sửa vẫn giữ nguyên công của nó
       const ttNC = Object.fromEntries((dongChon.dong_cv_nguyen_cong || []).map((x) => [x.nguyen_cong_id, x]));
@@ -106,7 +120,8 @@ async function moFormGiaCong(b, g, luu, chonSan = null) {
     $('#gc-ds', m).addEventListener('click', tuLuu.henGhi); // chọn dòng công việc là bấm, không phải gõ
     const bo = $('[data-bo-nhap-do]', m);
     if (bo) bo.onclick = () => { tuLuu.xoa(); dongModal(); moFormGiaCong(b, g, luu); };
-    $('#gc-huy', m).onclick = () => { tuLuu.xoa(); dongModal(); };
+    $('#gc-huy', m).onclick = () => { tuLuu.xoa(); if (chonSan) xoaViecChoBao(); dongModal(); };
+    if ($('#gc-bo-qua', m)) $('#gc-bo-qua', m).onclick = () => { tuLuu.xoa(); dongModal(); if (sangViecTiep(chonSan)) dieuHuong(); else toast('Đã hết các việc đã chọn'); };
     $('#gc-luu', m).onclick = (e) => chay(e.target, async () => {
       const v = {
         dong_cv_id: dongChon && dongChon.id, nguyen_cong_id: Number($('#gc-nc', m).value), may_id: Number($('#gc-may', m).value),
@@ -128,7 +143,12 @@ async function moFormGiaCong(b, g, luu, chonSan = null) {
         if (!(await hoi('Vượt số còn lại', `Nguyên công này chỉ còn ${td.con_lai} cái. Vẫn lưu nháp? (Khi gửi duyệt sẽ bị chặn nếu vẫn vượt.)`, 'Vẫn lưu'))) return;
       }
       const ok = await luu(v);
-      if (ok) { tuLuu.xoa(); dongModal(); toast('Đã lưu'); dieuHuong(); }
+      if (ok) {
+        tuLuu.xoa(); dongModal();
+        if (chonSan) toast(sangViecTiep(chonSan) ? `Đã lưu việc ${chonSan.i + 1}/${chonSan.n}` : (chonSan.n > 1 ? `Đã lưu xong ${chonSan.n} việc` : 'Đã lưu'));
+        else toast('Đã lưu');
+        dieuHuong();
+      }
     });
   });
 }

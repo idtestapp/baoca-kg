@@ -65,7 +65,7 @@ function manHinhBaoCaMoi() {
         <label class="f"><span>Giờ công (phút)</span><input type="number" id="bc-gc" min="1" step="1" value="${phutCa(caGoiY)}" required></label>
       </div>
       ${duyet ? '' : `<p class="muted">Được báo lùi tối đa ${lui} ngày. Ca đêm qua 0 giờ thì chọn ngày bắt đầu ca.</p>`}
-      ${layViecChoBao() ? `<div class="tin small">Tạo báo ca xong, app mở sẵn dòng gia công cho việc <b>${esc(layViecChoBao().ten)}</b>.</div>` : ''}
+      ${layViecChoBao() ? `<div class="tin small">Tạo báo ca xong, app mở sẵn dòng gia công cho ${layViecChoBao().n > 1 ? `<b>${layViecChoBao().n} việc</b> đã chọn, lần lượt từng việc` : `việc <b>${esc(layViecChoBao().ten)}</b>`}.</div>` : ''}
       <div class="actions"><button class="btn chinh" type="submit">Tạo báo ca</button><a class="btn" href="#/bao-ca">Quay lại</a></div>
     </form></div>`;
   $('#f-bc a.btn').addEventListener('click', xoaViecChoBao);
@@ -272,14 +272,22 @@ async function manHinhBaoCa(idStr) {
   };
   veNhapDo();
   // Đến từ nút "Báo ca việc này" ở màn Việc được giao: mở sẵn hộp thêm dòng với đúng việc đó
+  // (chọn nhiều việc thì mở lần lượt: lưu hoặc bỏ qua xong, màn hình vẽ lại và mở việc tiếp theo)
   const viec = layViecChoBao();
+  // Lấy ra khỏi hàng ngay khi mở: lỡ đóng hộp (bấm ra ngoài) thì không tự mở lại về sau
   if (viec && suaDuoc && b.nhan_vien_id === S.me.id) { xoaViecChoBao(); moFormGiaCong(b, null, luuThem, viec); }
+  else if (viec && !suaDuoc) xoaViecChoBao();
 }
 
-/* Việc chờ báo ca (sessionStorage 'viec-cho-bao'): {dong, nc, ten, luc}; hết hạn sau 10 phút; rời khỏi màn báo ca thì bỏ (dieuHuong) */
-function layViecChoBao() {
-  try { const v = JSON.parse(sessionStorage.getItem('viec-cho-bao') || 'null'); return v && Date.now() - v.luc < 10 * 60e3 ? v : null; } catch (e) { return null; }
+/* Hàng việc chờ báo ca (sessionStorage 'viec-cho-bao'): {ds: [{dong, nc, ten}], i, luc}.
+   Hết hạn sau 10 phút không thao tác; rời khỏi màn báo ca thì bỏ (dieuHuong). */
+function docHangViec() {
+  try { const v = JSON.parse(sessionStorage.getItem('viec-cho-bao') || 'null'); return v && v.ds && v.i < v.ds.length && Date.now() - v.luc < 10 * 60e3 ? v : null; } catch (e) { return null; }
 }
+function datHangViec(ds, i = 0) { try { sessionStorage.setItem('viec-cho-bao', JSON.stringify({ ds, i, luc: Date.now() })); } catch (e) { /* bỏ qua */ } }
+function layViecChoBao() { const h = docHangViec(); return h ? { ...h.ds[h.i], i: h.i, n: h.ds.length, ds: h.ds } : null; }
+// Đưa việc tiếp theo (sau việc v đang mở) vào hàng; trả về false khi đã hết
+function sangViecTiep(v) { if (!v || v.i + 1 >= v.n) { xoaViecChoBao(); return false; } datHangViec(v.ds, v.i + 1); return true; }
 function xoaViecChoBao() { try { sessionStorage.removeItem('viec-cho-bao'); } catch (e) { /* bỏ qua */ } }
 
 function moSuaDau(b) {

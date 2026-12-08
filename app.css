@@ -258,7 +258,14 @@ body.dang-xuat #sidebar, body.dang-xuat #nav { display: none; }
 .vn-so b { color: var(--chu); }
 .vn-con b { color: var(--do); }
 .vn-du { color: var(--nhan-chu); font-weight: 600; }
-.nut-bao-viec { margin-top: 8px; }
+.vn-nut { margin-top: 8px; justify-content: space-between; }
+.vn-nut .vn-chon { margin: 0; }
+#vg-thanh { gap: 10px; }
+.loc-viec { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; }
+.loc-viec .nhanh-loc { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.loc-viec .nhanh-loc .btn { white-space: nowrap; flex: 0 0 auto; }
+.loc-viec .nhanh-loc .btn.on { background: var(--nhan); border-color: var(--nhan); color: #fff; }
+.loc-viec .o-chon { margin: 0; }
 .chon-bc { display: flex; flex-direction: column; gap: 8px; margin: 12px 0 4px; }
 
 /* Màn Duyệt: tìm, lọc, gộp nhóm */
