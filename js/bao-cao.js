@@ -109,7 +109,9 @@ function veBang(el, cot, dong, { tong = null, rong = 'Không có dữ liệu tro
   }
   const gt = (c, r) => (c.v ? c.v(r) : r[c.k]);
   const nhanCot = cot.map((c) => esc(c.t));
-  const hang = (r, i) => `<tr ${moDong ? `class="dong-bam" data-i="${i}" title="Bấm để xem chi tiết"` : ''}>${cot.map((c, j) => `<td class="${c.n ? 'n' : ''}${j === 0 ? ' cot-dau' : ''}" data-nhan="${nhanCot[j]}">${c.h ? c.h(r) : esc(c.n ? fmtSo(gt(c, r)) : gt(c, r))}</td>`).join('')}</tr>`;
+  // Cột mã, số phiếu, ngày, máy, nút: không xuống dòng (trên máy tính), nhường chỗ gãy cho cột tên sản phẩm, nội dung
+  const khongGay = (c) => c.nw || ['ngay', 'han', 'phieu', 'so_phieu', 'soPhieu', 'may', 'ma_may', 'dongNhanh'].includes(c.k);
+  const hang = (r, i) => `<tr ${moDong ? `class="dong-bam" data-i="${i}" title="Bấm để xem chi tiết"` : ''}>${cot.map((c, j) => `<td class="${c.n ? 'n' : ''}${j === 0 ? ' cot-dau' : ''}${khongGay(c) ? ' nw' : ''}" data-nhan="${nhanCot[j]}">${c.h ? c.h(r) : esc(c.n ? fmtSo(gt(c, r)) : gt(c, r))}</td>`).join('')}</tr>`;
   const hangTong = () => (tong && ds.length ? `<tr class="dong-tong">${cot.map((c, i) => `<td class="${c.n ? 'n' : ''}${i === 0 ? ' cot-dau' : ''}" data-nhan="${nhanCot[i]}">${i === 0 ? 'Tổng' : tong[c.k] !== undefined ? tong[c.k] : ''}</td>`).join('')}</tr>` : '');
   const ve = () => {
     ds = [...dong];
@@ -233,9 +235,9 @@ function menuBaoCao() {
   const nhom = [...new Set(BAO_CAO.map((b) => b.nhom))];
   $('#main').innerHTML = `<div class="dau-trang"><div><h1>Báo cáo</h1>
       <p class="phu-de">Số liệu lấy từ báo ca và phiếu giao việc. Chỉ tính báo ca đã duyệt, trừ báo cáo ngày và phiếu báo ca tháng (có ghi rõ dòng chưa duyệt).</p></div></div>
-    ${nhom.map((g) => `<h2>${esc(g)}</h2><div class="luoi-bc">${BAO_CAO.filter((b) => b.nhom === g && b.quyen()).map((b, i) => `
+    <div class="cac-nhom-bc">${nhom.map((g) => `<section><h2>${esc(g)}</h2><div class="luoi-bc">${BAO_CAO.filter((b) => b.nhom === g && b.quyen()).map((b, i) => `
       <a class="card click the-bc" href="${b.link || '#/bao-cao/' + b.k}"><span class="so-bc">${BAO_CAO.indexOf(b) + 1}</span>
-        <b>${esc(b.t)}</b><span class="muted small">${esc(b.mo)}</span></a>`).join('')}</div>`).join('')}`;
+        <b>${esc(b.t)}</b><span class="muted small">${esc(b.mo)}</span></a>`).join('')}</div></section>`).join('')}</div>`;
 }
 
 // Bộ lọc: kieu = 'thang' | 'ngay' | 'khoang'; them = HTML thêm; nhomTo = có lọc nhóm/tổ
@@ -471,11 +473,11 @@ async function bcNgay() {
         <div class="o-so"><span>Giờ máy</span><b>${fmtGio(tong(gcL, 'phut_may'))}</b></div>
         <div class="o-so"><span>Dừng/chờ (giờ)</span><b>${fmtGio(tong(dL, 'phut'))}</b></div></div>
       <p class="muted small">Ngày ${ngayVN(ngay)} · tính cả báo ca chưa duyệt.</p>
-      <div class="row" style="justify-content:space-between;align-items:flex-end"><h2>Theo ca</h2><button class="btn nho" id="b-tat-ca">Xem toàn bộ chi tiết trong ngày</button></div><div id="b-ca"></div>
-      <h2>Chưa báo ca (${chuaBao.length})</h2>
-      <div class="card">${chuaBao.map((n) => `<span class="the-ten">${esc(n.ma_nv)} · ${esc(n.ho_ten)}</span>`).join('') || '<span class="muted">Tất cả LĐ đã báo ca.</span>'}</div>
-      <h2>NG trong ngày (${ngDs.length})</h2><div id="b-ng"></div>
-      <h2>Dừng máy, chờ việc (${dL.length})</h2><div id="b-dung"></div>`;
+      <div class="luoi-khoi"><section><div class="row" style="justify-content:space-between;align-items:flex-end"><h2>Theo ca</h2><button class="btn nho" id="b-tat-ca">Xem toàn bộ chi tiết trong ngày</button></div><div id="b-ca"></div></section>
+      <section><h2>Chưa báo ca (${chuaBao.length})</h2>
+      <div class="card">${chuaBao.map((n) => `<span class="the-ten">${esc(n.ma_nv)} · ${esc(n.ho_ten)}</span>`).join('') || '<span class="muted">Tất cả LĐ đã báo ca.</span>'}</div></section>
+      <section class="rong"><h2>NG trong ngày (${ngDs.length})</h2><div id="b-ng"></div></section>
+      <section class="rong"><h2>Dừng máy, chờ việc (${dL.length})</h2><div id="b-dung"></div></section></div>`;
     const cotCa = [{ t: 'Ca', k: 'ca' }, { t: 'Số người', k: 'nguoi', n: true }, { t: 'OK', k: 'ok', n: true }, { t: 'NG', k: 'ng', n: true },
       { t: 'Giờ máy', k: 'may', n: true, h: (r) => fmtGio(r.may), x: (r) => r.may / 60 }, { t: 'Dừng/chờ (giờ)', k: 'dung', n: true, h: (r) => fmtGio(r.dung), x: (r) => r.dung / 60 }];
     const ctNgay = (tieu, locCa) => moChiTiet({ tieu, phu: `Ngày ${ngayVN(ngay)} · mọi trạng thái báo ca`, gop: 'cong_nhan',
@@ -527,13 +529,13 @@ async function bcTienDo() {
     return st.tat.filter((r) => (!st.anXong || r.con > 0) && (!st.chiTre || (r.han && r.han <= han7)) && tu.every((w) => r.tim.includes(w)));
   };
   const cot = [
-    { t: 'Phiếu', k: 'phieu', h: (r) => `<a href="#/phieu/${r.pid}">${esc(r.phieu)}</a>${r.lenh ? `<div class="muted small">KH ${esc(r.lenh)}</div>` : ''}${r.khan ? ' <span class="badge khan_cap">Khẩn</span>' : ''}` },
+    { t: 'Phiếu', k: 'phieu', h: (r) => `<a href="#/phieu/${r.pid}">${esc(r.phieu)}</a>${r.lenh || r.khan ? `<div class="muted small">${r.lenh ? `KH ${esc(r.lenh)}` : ''}${r.khan ? ' <span class="badge khan_cap">Khẩn</span>' : ''}</div>` : ''}` },
     { t: 'Hạn', k: 'han', h: (r) => (r.han ? `<span style="${r.han < hn ? 'color:var(--do);font-weight:700' : ''}">${ngayVN(r.han)}</span>` : ''), x: (r) => (r.han ? ngayVN(r.han) : '') },
     { t: 'Sản phẩm – chi tiết', k: 'ct', v: (r) => `${r.sp} – ${r.ct}`, h: (r) => `${esc(r.ct)}<div class="muted small">${esc(r.sp)}</div>` },
     { t: 'Nguyên công', k: 'nc' }, { t: 'SL giao', k: 'sl', n: true }, { t: 'OK', k: 'ok', n: true }, { t: 'NG', k: 'ng', n: true }, { t: 'Chờ duyệt', k: 'cho', n: true },
     { t: 'Còn lại', k: 'con', n: true, h: (r) => `<b>${fmtSo(r.con)}</b>` },
     { t: 'Xong', k: 'xong', n: true, v: (r) => (r.sl ? (r.ok + r.ng) / r.sl : 0), h: (r) => `${fmtPT(r.sl ? (r.ok + r.ng) / r.sl : 0)}${thanh(r.sl ? (r.ok + r.ng) / r.sl : 0)}`, x: (r) => (r.sl ? (r.ok + r.ng) / r.sl : 0) },
-    ...(qd ? [{ t: '', k: 'dongNhanh', x: () => '', v: () => '', h: (r) => `<button class="btn nho do" data-dong-nhanh="${r.did}" title="Đóng dòng công việc này (mọi nguyên công)">Đóng dòng</button>` }] : []),
+    ...(qd ? [{ t: '', k: 'dongNhanh', x: () => '', v: () => '', h: (r) => `<button class="btn nho do" data-dong-nhanh="${r.did}" title="Đóng dòng công việc này (mọi nguyên công)" aria-label="Đóng dòng công việc này">Đóng</button>` }] : []),
   ];
   const thanhChon = () => {
     const el = $('#td-chon'); if (!el) return;
@@ -661,9 +663,9 @@ async function bcNG() {
     $('#bc-nd').innerHTML = `<div class="the-so"><div class="o-so"><span>OK (đã duyệt)</span><b>${fmtSo(tOk)}</b></div><div class="o-so xau"><span>NG</span><b>${fmtSo(tNg)}</b></div>
         <div class="o-so"><span>Tỷ lệ NG</span><b>${fmtPT(tOk + tNg ? tNg / (tOk + tNg) : 0)}</b></div><div class="o-so ${buDs.length ? 'xau' : 'tot'}"><span>Dòng NG chưa giao bù</span><b>${buDs.length}</b></div></div>
       <p class="muted small">${kyChu()} · chỉ tính báo ca đã duyệt${L.loiNG ? ` · chỉ lỗi "${esc(L.loiNG === 'chua' ? 'Chưa ghi nguyên nhân' : tenLoi(Number(L.loiNG)))}"` : ''}.</p>
-      ${L.theoNG === 'nguyen_nhan' ? '' : '<h2>NG theo nguyên nhân lỗi</h2><div id="b0"></div>'}
-      <h2>NG theo ${THEO_NG[L.theoNG].toLowerCase()}</h2><div id="b1"></div>
-      <h2>NG chưa giao bù (mọi thời điểm)</h2><div id="b2"></div>`;
+      <div class="luoi-khoi">${L.theoNG === 'nguyen_nhan' ? '' : '<section><h2>NG theo nguyên nhân lỗi</h2><div id="b0"></div></section>'}
+      <section class="rong cuoi"><h2>NG theo ${THEO_NG[L.theoNG].toLowerCase()}</h2><div id="b1"></div></section>
+      <section class="${L.theoNG === 'nguyen_nhan' ? 'rong' : ''}"><h2>NG chưa giao bù (mọi thời điểm)</h2><div id="b2"></div></section></div>`;
     const ctLoi = (r) => moChiTiet({ tieu: `NG: ${r.ten}`, phu: `${kyChu()} · báo ca đã duyệt`, gop: 'chi_tiet', gc: r.rows });
     const ctNhom = (r) => moChiTietTai(async () => ({ tieu: `${THEO_NG[L.theoNG]}: ${L.theoNG === 'ngay' ? ngayVN(r.ten) : r.ten}`,
       phu: `${kyChu()} · báo ca đã duyệt${L.loiNG ? '' : ' · gồm cả dòng chỉ có OK'}`, gop: 'loi',
@@ -735,7 +737,7 @@ async function bcDung() {
       { t: 'Loại', k: 'loai', v: (r) => (r.loai === 'dung_may' ? 'Dừng máy' : 'Chờ việc') }, { t: 'Máy', k: 'ma_may' }, { t: 'Lý do', k: 'ly_do' }, { t: 'Ghi chú', k: 'ghi_chu' }, { t: 'Phút', k: 'phut', n: true }];
     $('#bc-nd').innerHTML = `<div class="the-so"><div class="o-so"><span>Tổng thời gian mất</span><b>${fmtGio(tong)} giờ</b></div><div class="o-so"><span>Số lần</span><b>${ds.length}</b></div>
         <div class="o-so"><span>Lý do nhiều nhất</span><b>${esc(dong[0]?.ly || '—')}</b></div></div>
-      <p class="muted small">${kyChu()} · chỉ tính báo ca đã duyệt.</p><h2>Theo lý do</h2><div id="b1"></div><h2>Chi tiết</h2><div id="b2"></div>`;
+      <p class="muted small">${kyChu()} · chỉ tính báo ca đã duyệt.</p><div class="luoi-khoi"><section><h2>Theo lý do</h2><div id="b1"></div></section><section><h2>Chi tiết</h2><div id="b2"></div></section></div>`;
     veBang($('#b1'), cot, dong, { moDong: (r) => moChiTiet({ tieu: `Lý do: ${r.ly}`, phu: `${kyChu()} · báo ca đã duyệt`, gop: 'cong_nhan', dung: r.rows }) });
     veBang($('#b2'), cotCT, ds, { moDong: (r) => { location.hash = '#/bao-ca/' + r.bao_ca_id; } });
     S.xuatExcel = () => taiExcel(`Dung_may_${tenFileKy()}.xlsx`, [{ ten: 'Theo ly do', rows: rowsExcel(cot, dong) }, { ten: 'Chi tiet', rows: rowsExcel(cotCT, ds) }]);

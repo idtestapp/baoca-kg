@@ -5,7 +5,7 @@
    TÀI KHOẢN
    ===================================================================== */
 function manHinhTaiKhoan() {
-  $('#main').innerHTML = `<h1>Tài khoản</h1><div class="card"><dl class="kv">
+  $('#main').innerHTML = `<h1>Tài khoản</h1><div class="card the-hep"><dl class="kv">
     <dt>Mã NV</dt><dd>${esc(S.me.ma_nv)}</dd><dt>Họ tên</dt><dd>${esc(S.me.ho_ten)}</dd><dt>Vai trò</dt><dd>${S.me.vai_tro.map((v) => VAI_TRO[v]).join(', ')}</dd></dl>
     <div class="actions"><button class="btn" id="tk-mk">Đổi mật khẩu</button><button class="btn do" id="tk-out">Đăng xuất</button></div></div>
     <p class="muted small">Cài app lên màn hình điện thoại: mở trang này bằng Chrome (Android) hoặc Safari (iPhone), chọn "Thêm vào màn hình chính".</p>`;

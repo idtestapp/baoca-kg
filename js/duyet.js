@@ -44,7 +44,7 @@ async function manHinhDuyet() {
   $('#main').innerHTML = `<h1>Duyệt báo ca</h1>
     <div class="row sb"><h2>Chờ duyệt (${ds.length})</h2>
       ${ds.length ? '<div class="row"><button class="btn nho" id="chon-het">Chọn tất cả</button><button class="btn chinh" id="duyet-chon">Duyệt đã chọn</button></div>' : ''}</div>
-    ${ds.map(theBC).join('') || '<div class="card muted">Không có báo ca chờ duyệt.</div>'}
+    <div class="luoi-the">${ds.map(theBC).join('') || '<div class="card muted">Không có báo ca chờ duyệt.</div>'}</div>
     <h2>Yêu cầu sửa chờ xử lý (${yc.length})</h2>
     ${ycHtml || '<div class="card muted">Không có yêu cầu sửa.</div>'}`;
   $('#main').onclick = (e) => { const mo = e.target.closest('[data-mo]'); if (mo) location.hash = '#/bao-ca/' + mo.dataset.mo; };

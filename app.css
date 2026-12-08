@@ -2,7 +2,7 @@
 :root, [data-theme="sang"] {
   --nen: #f4efe4; --nen-ben: #ece5d5; --the: #fffdf8; --the-2: #f8f3e8; --vien: #e3d9c5; --vien-dam: #d3c7ae;
   --chu: #1f2a26; --mo: #6c7268; --nhan: #2f8f74; --nhan-dam: #24735d; --nhan-nhat: #e2efe6; --nhan-chu: #1f6a54;
-  --do: #b8402f; --do-nhat: #f8e4de; --vang: #a86a12; --vang-nhat: #fbeed2; --luc: #2f7d4a; --luc-nhat: #e1f0e4;
+  --do: #b8402f; --do-nhat: #f8e4de; --vang: #8a5300; --vang-nhat: #fbeed2; --luc: #2f7d4a; --luc-nhat: #e1f0e4;
   --xam-nhat: #ede7da; --bong: 0 1px 2px rgba(60, 50, 30, .05), 0 2px 10px rgba(60, 50, 30, .04);
   --toast: #23302b; --focus: rgba(47, 143, 116, .28);
   color-scheme: light;
@@ -551,3 +551,79 @@ table.bang-sua th.n { text-align: center; }
 .badge.nhap-do { background: var(--vang-nhat); color: var(--vang); }
 .nhap-do-bao, .nhap-do-tin { gap: 8px; flex-wrap: wrap; }
 .nhap-do-tin { margin: 0 0 12px; }
+
+/* Màn hình rộng (≥ 1400 px, vd màn 1920 ở văn phòng): dùng hết bề ngang thay vì để trống hai bên.
+   Màn nhập liệu ngắn (Báo ca mới, Tài khoản) giữ hẹp cho dễ nhìn. Điện thoại, laptop nhỏ không đổi. */
+@media (min-width: 1400px) {
+  main { max-width: 1760px; }
+  main[data-man="bao-ca/moi"], main[data-man="tai-khoan"] { max-width: 1120px; margin-left: 0; }
+  .luoi-the { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); gap: 12px; align-items: start; margin-bottom: 12px; }
+  .luoi-the > .card { margin: 0; }
+  /* Chi tiết báo ca: thông tin chung thành dải ngang trên cùng, các dòng trải lưới bên dưới, cao bằng nhau từng hàng */
+  .bc-trai { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 4px; }
+  .bc-trai > .card { margin: 0; }
+  .bc-trai .kv { grid-template-columns: repeat(2, auto minmax(0, 1fr)); gap: 6px 14px; }
+  .bc-trai > .card:last-child .tong b { display: block; margin-top: 2px; }
+  .bc-trai .kv + .loi, .bc-trai .kv + .actions { margin-top: 10px; }
+  .bc-trai > .card:last-child { display: flex; align-items: center; }
+  .bc-trai > .card:last-child .tong { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 18px; width: 100%; }
+  .bc-phai .luoi-the { align-items: stretch; }
+  .bc-phai .luoi-the > .card { display: flex; flex-direction: column; }
+  .bc-phai .luoi-the > .card > .actions { margin-top: auto; padding-top: 8px; }
+  .luoi-the > .row, .luoi-the > .muted { grid-column: 1 / -1; }
+  /* Báo cáo: 4 nhóm thành 4 cột, thấy hết 11 báo cáo trong một màn hình */
+  .cac-nhom-bc { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; align-items: start; }
+  .cac-nhom-bc .luoi-bc { grid-template-columns: minmax(0, 1fr); }
+  .cac-nhom-bc > section > h2:first-child { margin-top: 4px; }
+  /* Báo cáo nhiều phần (ngày, NG, dừng máy): bảng ngắn chia đôi, bảng nhiều cột giữ hết bề ngang */
+  .luoi-khoi { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; align-items: start; }
+  .luoi-khoi > .rong { grid-column: 1 / -1; }
+  .luoi-khoi > .cuoi { order: 2; }
+  /* Phiếu chi tiết: thông tin phiếu 3 cặp mỗi hàng thay vì một cột dài */
+  .kv-ngang { grid-template-columns: repeat(3, auto minmax(0, 1fr)); gap: 6px 16px; }
+  /* Màn ít nội dung: không kéo giãn hết bề ngang */
+  .the-hep { max-width: 640px; }
+  main[data-man^="quan-tri"]:not([data-man="quan-tri/nhan-vien"]):not([data-man="quan-tri/nhat-ky"]):not([data-man="quan-tri/loi-app"]) { max-width: 1240px; margin-left: 0; }
+  /* Phiếu mới: 9 ô thông tin phiếu dàn 6 cột (2 hàng) thay vì 3 cột rất rộng */
+  main[data-man="phieu/moi"] .grid3 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  main[data-man="quan-tri"] .card:has(> label.f), main[data-man="quan-tri/cau-hinh"] .card:has(> label.f) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 16px; align-items: end; }
+  main[data-man^="quan-tri"] .card:has(> label.f) > .actions { grid-column: 1 / -1; }
+}
+
+/* Phiếu mới: bảng các dòng công việc chia cột theo tỉ lệ, ô nhập lấp đầy cột; màn hẹp thì cuộn ngang trong khung */
+#p-bang { table-layout: fixed; width: 100%; min-width: 1560px; }
+#p-bang th { white-space: normal; line-height: 1.25; vertical-align: bottom; padding-left: 6px; padding-right: 6px; }
+#p-bang td { padding-left: 4px; padding-right: 4px; }
+#p-bang input { width: 100%; min-width: 0; padding-left: 7px; padding-right: 7px; font-size: 14px; }
+
+/* Chọn nguyên công bằng cách bấm (phiếu mới, thêm dòng) */
+.nut-nc { width: 100%; min-height: 40px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; text-align: left; padding: 5px 8px;
+  border: 1px solid var(--vien-dam); border-radius: 10px; background: var(--the); color: var(--chu); font: inherit; font-size: 13px; cursor: pointer; }
+.nut-nc:hover { border-color: var(--nhan); }
+.nhan-nc { display: inline-flex; gap: 4px; align-items: center; background: var(--nhan-nhat); color: var(--nhan-chu); border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
+.nhan-nc b { font-size: 11.5px; }
+.ds-chon-nc { display: flex; flex-direction: column; gap: 4px; max-height: 52vh; overflow: auto; margin: 10px 0; }
+.hang-nc { display: grid; grid-template-columns: 24px 26px minmax(0, 1fr) 96px; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 10px; cursor: pointer; }
+.hang-nc:hover { background: var(--the-2); } .hang-nc.on { background: var(--nhan-nhat); }
+.hang-nc .so-nc { font-weight: 700; color: var(--nhan-chu); text-align: center; }
+.hang-nc .tg-nc { min-height: 36px; padding: 4px 8px; }
+.nc-dem { margin-left: auto; align-self: center; }
+
+/* Khung lọc báo cáo: ô chọn (nhóm, tổ, gộp theo, chỉ xem lỗi…) vừa đủ chữ thay vì 287 px, để cả bộ lọc nằm trên một hàng ở màn rộng */
+@media (min-width: 900px) {
+  .hang-loc label.f:has(select) { flex: 0 1 200px; min-width: 160px; }
+  .hang-loc label.f:has(input[type=date]), .hang-loc label.f:has(input[type=month]) { min-width: 0; flex: 0 0 148px; }
+}
+@media (min-width: 900px) {
+  .hang-loc .nhanh { align-self: flex-end; }
+  .hang-loc .nhanh .btn { min-height: 42px; margin-bottom: 0; }
+}
+
+/* Bảng báo cáo trên máy tính: mã, số phiếu, ngày, máy, nút không xuống dòng */
+@media (min-width: 900px) { table.bang-bc td.nw, table.bang-bc td .btn { white-space: nowrap; } table.bang-bc th.n { white-space: normal; } }
+/* Thanh bên: tên đầy đủ (tối đa 2 dòng), nút Đăng xuất rõ ràng ở hàng riêng */
+#who { flex-wrap: wrap; }
+#who .ten b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+#who .ten small { font-size: 12px; }
+#who button#who-out { flex: 1 0 100%; height: 36px; margin-top: 6px; border: 1px solid var(--vien-dam); border-radius: 10px; background: var(--the); color: var(--chu); font-size: 13px; font-weight: 600; }
+#who button#who-out:hover { color: var(--do); border-color: var(--do); }

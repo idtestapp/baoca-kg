@@ -24,7 +24,7 @@ async function danhSachBaoCa() {
     <div class="row sb"><h1>${duyet ? 'Báo ca 7 ngày gần đây' : 'Báo ca của tôi'}</h1>
       <div class="row"><a class="btn" href="#/bao-cao/phieu-thang">In phiếu tháng</a><a class="btn chinh" href="#/bao-ca/moi">${duyet ? '+ Nhập hộ' : '+ Báo ca mới'}</a></div></div>
     ${duyet ? `<div class="row" style="margin-bottom:10px"><input type="search" id="loc-bc" class="grow" placeholder="Lọc theo tên, mã NV, trạng thái…"></div>` : ''}
-    <div id="ds-bc">${ds.length ? '' : '<div class="card muted">Chưa có báo ca nào.</div>'}</div>`;
+    <div id="ds-bc" class="luoi-the">${ds.length ? '' : '<div class="card muted">Chưa có báo ca nào.</div>'}</div>`;
   const coNhapDo = new Set(Object.values(nhapDoDoc()).map((v) => v.baoCa));
   const ve = (loc = '') => {
     // Tìm không cần dấu, nhiều từ (vd "nguyen an cho")
@@ -143,6 +143,7 @@ async function manHinhBaoCa(idStr) {
   $('#main').innerHTML = `
     <div class="row sb"><h1>Báo ca ${ngayVN(b.ngay_bao_ca)}</h1>${badge(b.trang_thai)}</div>
     <div id="nhap-do"></div>
+    <div class="bc-2cot"><div class="bc-trai">
     <div class="card"><dl class="kv">
       <dt>Công nhân</dt><dd>${esc(tenNV(b.nhan_vien_id))} (${esc(maNV(b.nhan_vien_id))})</dd>
       <dt>Ca</dt><dd>${esc(tenCa(b.ca_id))}${ca ? ` (${ca.gio_bat_dau.slice(0, 5)}–${ca.gio_ket_thuc.slice(0, 5)})` : ''}</dd>
@@ -156,16 +157,18 @@ async function manHinhBaoCa(idStr) {
     </div>
     <div class="card"><div class="tong"><span>OK <b>${fmtSo(t.ok)}</b></span><span>NG <b>${fmtSo(t.ng)}</b></span>
       <span>Phút máy <b>${fmtSo(t.phut)}</b></span><span>Giờ công <b>${fmtSo(b.gio_cong_phut)}</b></span>
-      <span>Hệ số đứng máy <b>${t.heSo.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b></span>${t.dung ? `<span>Dừng/chờ <b>${fmtSo(t.dung)}</b> phút</span>` : ''}</div></div>
+      <span>Hệ số đứng máy <b>${t.heSo.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b></span>${t.dung ? `<span>Dừng/chờ (phút) <b>${fmtSo(t.dung)}</b></span>` : ''}</div></div>
+    </div><div class="bc-phai">
     <h2>Gia công (${b.bao_ca_gia_cong.length} dòng)</h2>
-    ${dongGC || '<div class="card muted">Chưa có dòng gia công.</div>'}
+    <div class="luoi-the">${dongGC || '<div class="card muted">Chưa có dòng gia công.</div>'}</div>
     ${suaDuoc ? '<button class="btn full" id="them-gc">+ Thêm dòng gia công</button>' : ''}
     <h2>Dừng máy, chờ việc <span class="muted small">(không bắt buộc)</span></h2>
-    ${dongDung || '<div class="muted small" style="margin-bottom:8px">Không có.</div>'}
+    ${dongDung ? `<div class="luoi-the">${dongDung}</div>` : '<div class="muted small" style="margin-bottom:8px">Không có.</div>'}
     ${suaDuoc ? '<button class="btn full" id="them-dung">+ Thêm dừng máy / chờ việc</button>' : ''}
     <div class="actions" id="nut-bc"></div>
     ${yc.length ? `<h2>Yêu cầu sửa</h2>${yc.map((y) => theYeuCau(y, b, dongMap)).join('')}` : ''}
-    <div class="actions"><a class="btn" href="#/bao-ca">← Danh sách</a></div>`;
+    <div class="actions"><a class="btn" href="#/bao-ca">← Danh sách</a></div>
+    </div></div>`;
 
   const nut = $('#nut-bc');
   const them = (html, fn) => { const el = document.createElement('span'); el.innerHTML = html; const btn = el.firstElementChild; btn.onclick = () => fn(btn); nut.appendChild(btn); };

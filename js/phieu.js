@@ -20,10 +20,10 @@ async function danhSachPhieu() {
         <button class="btn nho" id="bu-chon" disabled>Tạo phiếu bù cho 0 dòng đã chọn</button>
         <button class="btn nho chinh" id="bu-het">Tạo phiếu bù toàn bộ (${ngBu.length} dòng)</button></div></div>
       <p class="muted small">Mỗi dòng được tạo một phiếu bù riêng với số lượng còn phải bù. Tạo nhiều dòng một lần: nếu một dòng lỗi thì không phiếu nào được tạo.</p>
-      ${ngBu.map((x) => { const d = dongs.find((z) => z.id === x.dong_cv_id) || {};
+      <div class="luoi-the">${ngBu.map((x) => { const d = dongs.find((z) => z.id === x.dong_cv_id) || {};
       return `<div class="card line ng"><div class="row sb"><div class="row" style="align-items:flex-start;gap:10px"><input type="checkbox" class="chon-bu" value="${x.dong_cv_id}" aria-label="Chọn dòng này"><div><b>${esc(d.chi_tiet)}</b> <span class="muted">${esc(d.phieu_giao_viec?.so_phieu || '')}</span><div class="muted small">${esc(d.ten_san_pham)}</div></div></div>
         <div class="right">NG đã duyệt ${x.ng_duyet} · đã bù ${x.da_giao_bu}<br><b>Còn phải bù ${x.con_phai_bu}</b></div></div>
-        <div class="actions"><button class="btn nho chinh" data-bu="${x.dong_cv_id}">Tạo phiếu bù ${x.con_phai_bu} cái</button></div></div>`; }).join('')}`;
+        <div class="actions"><button class="btn nho chinh" data-bu="${x.dong_cv_id}">Tạo phiếu bù ${x.con_phai_bu} cái</button></div></div>`; }).join('')}</div>`;
   }
   const hn = homNay();
   $('#main').innerHTML = `<div class="row sb"><h1>Phiếu giao việc</h1>
@@ -32,7 +32,7 @@ async function danhSachPhieu() {
     <div class="tabs" style="margin-top:12px">${[['mo', 'Đang mở'], ['dong', 'Đã đóng'], ['tat_ca', 'Tất cả']].map(([k, t]) => `<a href="javascript:void 0" data-loc="${k}" class="${loc === k ? 'on' : ''}">${t}</a>`).join('')}</div>
     <input type="search" id="tim-phieu" placeholder="Tìm số phiếu, KH lệnh, sản phẩm, chi tiết, ghi chú… (không cần dấu)" style="margin-bottom:6px" value="${esc(tim)}">
     <p class="muted small" id="tt-phieu"></p>
-    <div id="ds-phieu"></div>`;
+    <div id="ds-phieu" class="luoi-the"></div>`;
   const the = (p) => {
     const n = p.so_dong, xong = p.so_xong;
     const quaHan = p.trang_thai === 'mo' && p.tien_do_hoan_thanh && p.tien_do_hoan_thanh < hn;
@@ -161,6 +161,55 @@ function goiYNC(ten) {
   return min <= (g.length > 6 ? 2 : 1) ? tot : null;
 }
 const tachNC = (s) => String(s ?? '').split(/[;,\n]/).map((x) => x.trim()).filter(Boolean);
+/* Chọn nguyên công bằng cách bấm, thay cho gõ "Cưa; Tiện vn mềm" và T/G "15; 30":
+   tick theo thứ tự làm, ghi phút định mức ngay cạnh từng nguyên công. Kết quả vẫn trả về 2 chuỗi cách nhau bằng ";"
+   như cột trong file Excel, nên phần kiểm tra, lưu và nhập Excel không đổi. */
+function nhanNC(ncStr, tgStr) {
+  const ten = tachNC(ncStr), tg = String(tgStr ?? '').split(/[;,\n]/).map((x) => x.trim());
+  return ten.map((t, j) => `<span class="nhan-nc"><b>${j + 1}</b> ${esc(t)}${tg[j] ? ` · ${esc(tg[j])}′` : ''}</span>`).join('');
+}
+function moChonNC(ncStr, tgStr, tieu, xong) {
+  const tgs = String(tgStr ?? '').split(/[;,\n]/).map((x) => x.trim());
+  let chon = tachNC(ncStr).map((ten, j) => ({ ten, tg: tgs[j] || '' }));
+  const khoa = (t) => boDau(t);
+  const ds = () => { const tat = S.dm.nc.filter((n) => n.dang_dung).map((n) => n.ten);
+    return [...chon.map((c) => c.ten).filter((t) => !tat.some((x) => khoa(x) === khoa(t))), ...tat]; };
+  const el = hopChong(`<h3>Chọn nguyên công</h3><p class="muted small" style="margin-top:-8px">${esc(tieu)} · tick theo thứ tự làm, ghi phút định mức nếu có.</p>
+    <input type="search" class="nc-tim" placeholder="Tìm nguyên công (không cần dấu)…" aria-label="Tìm nguyên công">
+    <div class="ds-chon-nc"></div><div class="nc-moi"></div>
+    <div class="actions"><button class="btn chinh" data-ok>Xong</button><button class="btn" data-huy>Hủy</button><span class="muted small nc-dem"></span></div>`);
+  const ve = () => {
+    const tim = boDau($('.nc-tim', el).value.trim());
+    $('.ds-chon-nc', el).innerHTML = ds().filter((t) => !tim || boDau(t).includes(tim)).map((t) => {
+      const i = chon.findIndex((c) => khoa(c.ten) === khoa(t)), c = chon[i];
+      return `<label class="hang-nc ${c ? 'on' : ''}"><input type="checkbox" class="chk" data-ten="${esc(t)}" ${c ? 'checked' : ''}>
+        <span class="so-nc">${c ? i + 1 : ''}</span><span class="ten-nc">${esc(t)}</span>
+        <input type="number" min="1" inputmode="numeric" class="tg-nc" data-tg="${esc(t)}" placeholder="phút" value="${esc(c ? c.tg : '')}" ${c ? '' : 'disabled'} aria-label="Phút định mức ${esc(t)}"></label>`;
+    }).join('') || '<div class="muted small">Không có nguyên công phù hợp.</div>';
+    const raw = $('.nc-tim', el).value.trim();
+    $('.nc-moi', el).innerHTML = raw && !ds().some((t) => khoa(t) === khoa(raw)) ? `<button type="button" class="btn nho" data-moi>+ Dùng nguyên công mới “${esc(raw)}”</button>` : '';
+    $('.nc-dem', el).textContent = chon.length ? `Đã chọn ${chon.length}: ${chon.map((c) => c.ten).join(' → ')}` : '';
+  };
+  el.addEventListener('change', (e) => {
+    const t = e.target.dataset.ten; if (t === undefined) return;
+    if (e.target.checked) chon.push({ ten: t, tg: '' }); else chon = chon.filter((c) => khoa(c.ten) !== khoa(t));
+    ve(); if (e.target.checked) { const o = $(`.tg-nc[data-tg="${CSS.escape(t)}"]`, el); if (o) o.focus(); }
+  });
+  el.addEventListener('input', (e) => {
+    if (e.target.classList.contains('nc-tim')) { ve(); return; }
+    const t = e.target.dataset.tg; if (t === undefined) return;
+    const c = chon.find((x) => khoa(x.ten) === khoa(t)); if (c) c.tg = e.target.value;
+  });
+  el.addEventListener('click', (e) => {
+    if (e.target.closest('[data-moi]')) { chon.push({ ten: $('.nc-tim', el).value.trim(), tg: '' }); $('.nc-tim', el).value = ''; ve(); }
+    if (e.target.closest('[data-huy]')) el.remove();
+    if (e.target.closest('[data-ok]')) {
+      const tg = chon.some((c) => String(c.tg).trim()) ? chon.map((c) => String(c.tg).trim()).join('; ') : '';
+      el.remove(); xong(chon.map((c) => c.ten).join('; '), tg);
+    }
+  });
+  ve(); $('.nc-tim', el).focus();
+}
 
 function iso(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 // Trả về 'yyyy-mm-dd', '' nếu trống, hoặc undefined nếu không hiểu được
@@ -461,14 +510,15 @@ function manHinhPhieuMoi() {
     <div class="row sb"><h2>Các dòng công việc</h2><div class="row">
       <label class="btn nho">Lấy từ Excel<input type="file" id="p-file" accept=".xlsx,.xls,.csv" class="hide"></label>
       <button class="btn nho" id="p-mau">File mẫu</button></div></div>
-    <p class="muted small">Nguyên công gõ cách nhau bằng dấu chấm phẩy, đúng tên trong danh mục (vd: Cưa; Tiện vn mềm; Phay vn). Để trống nếu chưa xác định.</p>
+    <p class="muted small">Bấm vào ô Nguyên công để tick các nguyên công theo thứ tự làm và ghi phút định mức cạnh từng nguyên công. Để trống nếu chưa xác định.</p>
     <datalist id="dl-nc">${S.dm.nc.map((n) => `<option value="${esc(n.ten)}">`).join('')}</datalist>
     <div class="scroll"><table class="t" id="p-bang"></table></div>
     <div class="actions"><button class="btn" id="p-them">+ Thêm dòng</button></div>
     <div id="p-thieu"></div><div id="p-loi"></div>
     <div class="actions"><button class="btn chinh" id="p-luu">Tạo phiếu</button><a class="btn" href="#/phieu">Hủy</a></div>`;
-  const truong = [['ten_san_pham', 'Tên sản phẩm', 200], ['chi_tiet', 'Chi tiết', 160], ['dvt', 'ĐVT', 55], ['vat_lieu', 'Vật liệu', 70], ['quy_cach', 'Quy cách', 90],
-    ['dang_vt', 'Dạng VT', 60], ['noi_cap', 'Nơi cấp', 60], ['ngay_cap', 'Ngày cấp', 80], ['sl_giao', 'SL', 55], ['nguyen_cong', 'Nguyên công', 220], ['tg', 'T/G (phút)', 100]];
+  // Cột thứ 3 là tỉ lệ bề rộng (%): ô dữ liệu ngắn (ĐVT, dạng VT, nơi cấp, SL: 2–3 ký tự) co lại, nhường cho Quy cách, Tên sản phẩm, Nguyên công
+  const truong = [['ten_san_pham', 'Tên sản phẩm', 17], ['chi_tiet', 'Chi tiết', 10], ['dvt', 'ĐVT', 4], ['vat_lieu', 'Vật liệu', 6], ['quy_cach', 'Quy cách', 15],
+    ['dang_vt', 'Dạng VT', 4], ['noi_cap', 'Nơi cấp', 4], ['ngay_cap', 'Ngày cấp', 7], ['sl_giao', 'SL', 4], ['nguyen_cong', 'Nguyên công · phút định mức', 29]];
   const docBang = () => {
     dong = $$('#p-bang tr[data-i]').map((tr, i) => {
       const o = { stt: i + 1 };
@@ -477,13 +527,24 @@ function manHinhPhieuMoi() {
     });
   };
   const ve = () => {
-    $('#p-bang').innerHTML = `<tr><th>STT</th>${truong.map(([, t]) => `<th>${t}</th>`).join('')}<th></th></tr>` + dong.map((d, i) => `<tr data-i="${i}"><td>${i + 1}</td>
-      ${truong.map(([k, , w]) => `<td><input type="${k === 'sl_giao' ? 'number' : 'text'}" data-k="${k}" value="${esc(d[k] ?? '')}" style="min-width:${w}px" ${k === 'nguyen_cong' ? 'list="dl-nc"' : ''}></td>`).join('')}
+    $('#p-bang').innerHTML = `<colgroup><col style="width:40px">${truong.map(([, , w]) => `<col style="width:${w}%">`).join('')}<col style="width:48px"></colgroup>
+      <tr><th>STT</th>${truong.map(([, t]) => `<th>${t}</th>`).join('')}<th></th></tr>` + dong.map((d, i) => `<tr data-i="${i}"><td>${i + 1}</td>
+      ${truong.map(([k]) => (k === 'nguyen_cong'
+    ? `<td><input type="hidden" data-k="nguyen_cong" value="${esc(d.nguyen_cong ?? '')}"><input type="hidden" data-k="tg" value="${esc(d.tg ?? '')}">
+        <button type="button" class="nut-nc" data-nc="${i}" aria-label="Chọn nguyên công dòng ${i + 1}">${nhanNC(d.nguyen_cong, d.tg) || '<span class="muted">+ Chọn nguyên công</span>'}</button></td>`
+    : `<td><input type="${k === 'sl_giao' ? 'number' : 'text'}" data-k="${k}" value="${esc(d[k] ?? '')}" title="${esc(d[k] ?? '')}"></td>`)).join('')}
       <td><button class="btn nho do" data-xoa="${i}">✕</button></td></tr>`).join('');
   };
   ve();
   $('#p-them').onclick = () => { docBang(); dong.push({ stt: dong.length + 1, ten_san_pham: dong.length ? dong[dong.length - 1].ten_san_pham : '' }); ve(); };
-  $('#p-bang').onclick = (e) => { const x = e.target.closest('[data-xoa]'); if (x) { docBang(); dong.splice(Number(x.dataset.xoa), 1); ve(); } };
+  $('#p-bang').onclick = (e) => {
+    const x = e.target.closest('[data-xoa]'); if (x) { docBang(); dong.splice(Number(x.dataset.xoa), 1); ve(); }
+    const n = e.target.closest('[data-nc]');
+    if (n) {
+      docBang(); const i = Number(n.dataset.nc), d = dong[i];
+      moChonNC(d.nguyen_cong, d.tg, `Dòng ${i + 1}${d.chi_tiet ? ': ' + d.chi_tiet : ''}`, (nc, tg) => { d.nguyen_cong = nc; d.tg = tg; ve(); if ($('#p-loi').innerHTML || $('#p-thieu').innerHTML) kiemTra(); });
+    }
+  };
   $('#p-mau').onclick = taiFileMau;
   $('#p-file').onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
@@ -550,7 +611,7 @@ async function chiTietPhieu(id) {
   const td = await q(sb.rpc('tien_do_dong', { p_dong_ids: p.dong_cong_viec.map((d) => d.id) }));
   const mo = p.trang_thai === 'mo';
   $('#main').innerHTML = `<div class="row sb"><h1>${esc(p.so_phieu)}</h1><span>${p.uu_tien === 'khan_cap' ? '<span class="badge khan_cap">Khẩn cấp</span> ' : ''}${mo ? '<span class="badge cho_duyet">Đang mở</span>' : '<span class="badge dong">Đã đóng</span>'}</span></div>
-    <div class="card"><dl class="kv">
+    <div class="card"><dl class="kv kv-ngang">
       <dt>KH lệnh</dt><dd>${esc(p.so_lenh_kh || '—')}</dd><dt>Ngày lập</dt><dd>${ngayVN(p.ngay_lap)}</dd>
       <dt>Tiến độ hoàn thành</dt><dd>${ngayVN(p.tien_do_hoan_thanh) || '—'}</dd><dt>Tác nghiệp XL nhiệt</dt><dd>${ngayVN(p.ngay_xl_nhiet) || '—'}</dd>
       <dt>Tháng/tuần KH</dt><dd>${p.thang_kh ? `T${p.thang_kh}/${p.nam_kh || ''}` : '—'}${p.tuan_kh ? ` · tuần ${p.tuan_kh}` : ''}</dd>
@@ -657,10 +718,12 @@ function moThemDong(p) {
     <div class="grid3"><label class="f"><span>ĐVT</span><input type="text" id="td-dvt" value="Cái"></label>
       <label class="f"><span>Vật liệu</span><input type="text" id="td-vl"></label><label class="f"><span>Quy cách</span><input type="text" id="td-qc"></label></div>
     <label class="f"><span>SL giao</span><input type="number" id="td-sl" min="1"></label>
-    <label class="f"><span>Nguyên công (cách nhau bằng ;)</span><input type="text" id="td-nc" list="dl-nc2" placeholder="vd: Cưa; Tiện vn mềm"></label>
-    <datalist id="dl-nc2">${S.dm.nc.map((n) => `<option value="${esc(n.ten)}">`).join('')}</datalist>
+    <div class="f"><span>Nguyên công · phút định mức</span><input type="hidden" id="td-nc"><input type="hidden" id="td-tg">
+      <button type="button" class="nut-nc" id="td-chon-nc"><span class="muted">+ Chọn nguyên công</span></button></div>
     <div class="actions"><button class="btn chinh" id="td-ok">Thêm</button><button class="btn" id="td-huy">Hủy</button></div>`, (m) => {
     $('#td-huy', m).onclick = dongModal;
+    $('#td-chon-nc', m).onclick = () => moChonNC($('#td-nc', m).value, $('#td-tg', m).value, $('#td-ct', m).value.trim() || 'Dòng mới', (nc, tg) => {
+      $('#td-nc', m).value = nc; $('#td-tg', m).value = tg; $('#td-chon-nc', m).innerHTML = nhanNC(nc, tg) || '<span class="muted">+ Chọn nguyên công</span>'; });
     $('#td-ok', m).onclick = (e) => chay(e.target, async () => {
       const sl = Number($('#td-sl', m).value);
       if (!$('#td-sp', m).value.trim() || !$('#td-ct', m).value.trim()) throw new Error('Thiếu tên sản phẩm hoặc chi tiết');
@@ -668,7 +731,8 @@ function moThemDong(p) {
       const ncs = $('#td-nc', m).value.split(';').map((x) => x.trim()).filter(Boolean).map((t) => { const n = timNC(t); if (!n) throw new Error(`Nguyên công "${t}" không có trong danh mục`); return n.id; });
       const d = await q(sb.from('dong_cong_viec').insert({ phieu_id: p.id, stt: (truoc.stt || 0) + 1, ten_san_pham: $('#td-sp', m).value.trim(), chi_tiet: $('#td-ct', m).value.trim(),
         dvt: $('#td-dvt', m).value.trim() || null, vat_lieu: $('#td-vl', m).value.trim() || null, quy_cach: $('#td-qc', m).value.trim() || null, sl_giao: sl }).select('id').single());
-      if (ncs.length) await q(sb.from('dong_cv_nguyen_cong').insert([...new Set(ncs)].map((ncId, j) => ({ dong_cv_id: d.id, nguyen_cong_id: ncId, thu_tu: j + 1 }))));
+      const tgs = $('#td-tg', m).value.split(';').map((x) => Number(x.trim().replace(',', '.')));
+      if (ncs.length) await q(sb.from('dong_cv_nguyen_cong').insert([...new Set(ncs)].map((ncId, j) => ({ dong_cv_id: d.id, nguyen_cong_id: ncId, thu_tu: j + 1, tg_dinh_muc_phut: tgs[ncs.indexOf(ncId)] > 0 ? tgs[ncs.indexOf(ncId)] : null }))));
       S.dongMo = null; dongModal(); toast('Đã thêm dòng'); dieuHuong();
     });
   });
