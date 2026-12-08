@@ -510,3 +510,5 @@ table.bang-bc input.chon-hang, th.o-chon-cot input { width: 18px; height: 18px; 
 /* Ô đánh dấu: không dùng viền sáng to như ô nhập; chỉ hiện vòng nhỏ khi di chuyển bằng bàn phím */
 input[type=checkbox]:focus, input[type=radio]:focus { box-shadow: none; outline: none; background: none; }
 input[type=checkbox]:focus-visible, input[type=radio]:focus-visible { outline: 2px solid var(--nhan); outline-offset: 2px; }
+/* Ô đánh dấu trong bảng: không nhận chiều cao/đệm của ô nhập (table.t input) — trước đây cao 34px nên vùng bấm và viền bị to hơn ô vuông */
+table.t input[type=checkbox], table.t input[type=radio], input.chon-hang, th.o-chon-cot input { min-height: 0 !important; height: 18px; width: 18px; padding: 0 !important; border-radius: 4px; vertical-align: middle; }
