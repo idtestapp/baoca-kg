@@ -491,3 +491,8 @@ body.dang-mo-nct { overflow: hidden; }
 .bang-them { margin-top: 10px; gap: 10px; align-items: center; flex-wrap: wrap; }
 .khoi-bang { content-visibility: auto; }
 table.t.noi-tiep tr:last-child td { border-bottom: 1px solid var(--vien); }
+.ng-dau { flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 6px; }
+.ng-dau h2 { margin: 0; }
+.ng-nut { gap: 8px; flex-wrap: wrap; align-items: center; }
+.chon-nhan { display: flex; gap: 6px; align-items: center; font-size: 14px; cursor: pointer; }
+.chon-nhan input, input.chon-bu { width: 20px; height: 20px; accent-color: var(--nhan); flex: none; margin: 2px 0 0; }

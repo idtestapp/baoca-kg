@@ -14,8 +14,14 @@ async function danhSachPhieu() {
   let ngHtml = '';
   if (ngBu.length) {
     const dongs = await taiDong(ngBu.map((x) => x.dong_cv_id));
-    ngHtml = `<h2>NG chưa giao bù</h2>${ngBu.map((x) => { const d = dongs.find((z) => z.id === x.dong_cv_id) || {};
-      return `<div class="card line ng"><div class="row sb"><div><b>${esc(d.chi_tiet)}</b> <span class="muted">${esc(d.phieu_giao_viec?.so_phieu || '')}</span><div class="muted small">${esc(d.ten_san_pham)}</div></div>
+    const tongBu = ngBu.reduce((s, x) => s + Number(x.con_phai_bu), 0);
+    ngHtml = `<div class="row sb ng-dau"><h2>NG chưa giao bù <span class="muted small">${ngBu.length} dòng · ${fmtSo(tongBu)} cái</span></h2>
+      <div class="row ng-nut"><label class="chon-nhan"><input type="checkbox" id="bu-tat-ca"> Chọn tất cả</label>
+        <button class="btn nho" id="bu-chon" disabled>Tạo phiếu bù cho 0 dòng đã chọn</button>
+        <button class="btn nho chinh" id="bu-het">Tạo phiếu bù toàn bộ (${ngBu.length} dòng)</button></div></div>
+      <p class="muted small">Mỗi dòng được tạo một phiếu bù riêng với số lượng còn phải bù. Tạo nhiều dòng một lần: nếu một dòng lỗi thì không phiếu nào được tạo.</p>
+      ${ngBu.map((x) => { const d = dongs.find((z) => z.id === x.dong_cv_id) || {};
+      return `<div class="card line ng"><div class="row sb"><div class="row" style="align-items:flex-start;gap:10px"><input type="checkbox" class="chon-bu" value="${x.dong_cv_id}" aria-label="Chọn dòng này"><div><b>${esc(d.chi_tiet)}</b> <span class="muted">${esc(d.phieu_giao_viec?.so_phieu || '')}</span><div class="muted small">${esc(d.ten_san_pham)}</div></div></div>
         <div class="right">NG đã duyệt ${x.ng_duyet} · đã bù ${x.da_giao_bu}<br><b>Còn phải bù ${x.con_phai_bu}</b></div></div>
         <div class="actions"><button class="btn nho chinh" data-bu="${x.dong_cv_id}">Tạo phiếu bù ${x.con_phai_bu} cái</button></div></div>`; }).join('')}`;
   }
@@ -61,6 +67,35 @@ async function danhSachPhieu() {
     const id = await q(sb.rpc('tao_phieu_bu', { p_dong_id: Number(b.dataset.bu) }));
     S.dongMo = null; toast('Đã tạo phiếu bù'); location.hash = '#/phieu/' + id;
   }); });
+  if (ngBu.length) {
+    const hop = () => $$('.chon-bu');
+    const capNhat = () => {
+      const n = hop().filter((c) => c.checked).length;
+      $('#bu-chon').disabled = !n; $('#bu-chon').textContent = `Tạo phiếu bù cho ${n} dòng đã chọn`;
+      $('#bu-tat-ca').checked = n === hop().length; $('#bu-tat-ca').indeterminate = n > 0 && n < hop().length;
+    };
+    hop().forEach((c) => { c.onchange = capNhat; });
+    $('#bu-tat-ca').onchange = (e) => { hop().forEach((c) => { c.checked = e.target.checked; }); capNhat(); };
+    const taoNhieu = (nut, ids) => chay(nut, async () => {
+      let kq;
+      try { kq = await q(sb.rpc('tao_phieu_bu_nhieu', { p_dong_ids: ids })); }
+      catch (err) {
+        // Máy chủ chưa nâng cấp (chưa có hàm tạo nhiều): tạo lần lượt từng phiếu
+        if (!/tao_phieu_bu_nhieu|PGRST202|42883/.test(`${err.code} ${err.message}`)) throw err;
+        kq = [];
+        for (const id of ids) { nut.textContent = `Đang tạo ${kq.length + 1}/${ids.length}…`; kq.push(await q(sb.rpc('tao_phieu_bu', { p_dong_id: id }))); }
+      }
+      S.dongMo = null; toast(`Đã tạo ${kq.length} phiếu bù`);
+      if (kq.length === 1) location.hash = '#/phieu/' + kq[0]; else dieuHuong();
+    });
+    $('#bu-chon').onclick = () => taoNhieu($('#bu-chon'), hop().filter((c) => c.checked).map((c) => Number(c.value)));
+    // Toàn bộ: bấm hai lần để chắc chắn
+    $('#bu-het').onclick = () => {
+      const b = $('#bu-het');
+      if (!b.dataset.xacNhan) { b.dataset.xacNhan = '1'; b.textContent = `Bấm lần nữa để tạo ${ngBu.length} phiếu bù`; setTimeout(() => { if (b.isConnected) { delete b.dataset.xacNhan; b.textContent = `Tạo phiếu bù toàn bộ (${ngBu.length} dòng)`; } }, 5000); return; }
+      taoNhieu(b, ngBu.map((x) => x.dong_cv_id));
+    };
+  }
 }
 
 /* ---------- Đọc Excel phiếu giao việc (một hoặc nhiều phiếu) ---------- */
