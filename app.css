@@ -505,3 +505,8 @@ table.bang-bc input.chon-hang, th.o-chon-cot input { width: 18px; height: 18px; 
 .btn.dang-chay { cursor: progress; opacity: .85; }
 .btn.dang-chay::before { content: ''; display: inline-block; width: 13px; height: 13px; margin-right: 7px; vertical-align: -2px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: quay .7s linear infinite; }
 .canh-bao a.lien-ket { color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+/* Ô ít lựa chọn: bấm để mở, không gõ */
+.oc.ngan .oc-o { cursor: pointer; caret-color: transparent; }
+/* Ô đánh dấu: không dùng viền sáng to như ô nhập; chỉ hiện vòng nhỏ khi di chuyển bằng bàn phím */
+input[type=checkbox]:focus, input[type=radio]:focus { box-shadow: none; outline: none; background: none; }
+input[type=checkbox]:focus-visible, input[type=radio]:focus-visible { outline: 2px solid var(--nhan); outline-offset: 2px; }

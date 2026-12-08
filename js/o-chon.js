@@ -12,8 +12,9 @@ const ocChu = (s) => (typeof boDau === 'function' ? boDau(s) : String(s ?? '')).
 function bocOChon(sel) {
   if (sel.dataset.oc || sel.multiple || sel.classList.contains('khong-tim') || !sel.parentNode) return;
   if (sel.size > 1) return;
-  if (sel.options.length < OC_NGUONG && !sel.classList.contains('tim')) { theoDoiSoLuaChon(sel); return; }
   sel.dataset.oc = '1';
+  // Ít lựa chọn (dưới OC_NGUONG) và không đánh dấu "tim": cùng giao diện nhưng chỉ bấm chọn, không gõ tìm
+  const laNgan = () => sel.options.length < OC_NGUONG && !sel.classList.contains('tim');
   const vo = document.createElement('div');
   vo.className = 'oc';
   sel.parentNode.insertBefore(vo, sel);
@@ -29,13 +30,14 @@ function bocOChon(sel) {
   const laTrong = (opt) => !opt || opt.value === '';
   const capNhat = () => {
     const opt = sel.options[sel.selectedIndex];
-    if (!mo) o.value = laTrong(opt) ? '' : nhanCua(opt);
+    o.readOnly = laNgan(); vo.classList.toggle('ngan', o.readOnly);
+    if (!mo || o.readOnly) o.value = laTrong(opt) ? '' : nhanCua(opt);
     o.placeholder = laTrong(opt) ? (nhanCua(opt) || 'Gõ để tìm hoặc chọn…') : 'Gõ để tìm…';
     o.disabled = sel.disabled;
     vo.classList.toggle('tat', sel.disabled);
   };
   const veDs = () => {
-    const tu = ocChu(o.value).split(/\s+/).filter(Boolean);
+    const tu = o.readOnly ? [] : ocChu(o.value).split(/\s+/).filter(Boolean);
     const tat = [...sel.options].filter((x) => !x.hidden);
     // Lựa chọn "＋ Thêm … mới" luôn nằm cuối, không bị lọc
     const them = tat.filter((x) => x.value === (typeof MOI !== 'undefined' ? MOI : null));
@@ -58,7 +60,7 @@ function bocOChon(sel) {
   const moDs = () => {
     if (sel.disabled || mo) return;
     mo = true; vo.classList.add('mo'); o.setAttribute('aria-expanded', 'true');
-    o.value = ''; chon = Math.max(0, [...sel.options].filter((x) => !x.hidden).findIndex((x) => x.value === sel.value && !laTrong(x)));
+    if (!o.readOnly) o.value = ''; chon = Math.max(0, [...sel.options].filter((x) => !x.hidden).findIndex((x) => x.value === sel.value && !laTrong(x)));
     ds.hidden = false; veDs();
     // Mở lên trên nếu phía dưới không đủ chỗ
     const r = vo.getBoundingClientRect();
@@ -75,15 +77,15 @@ function bocOChon(sel) {
     capNhat();
   };
 
-  o.addEventListener('focus', moDs);
-  o.addEventListener('click', moDs);
+  o.addEventListener('focus', () => { if (!o.readOnly) moDs(); });
+  o.addEventListener('click', () => { if (o.readOnly && mo) dongDs(); else moDs(); });
   o.addEventListener('input', () => { if (!mo) moDs(); chon = 0; veDs(); });
   o.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault(); if (!mo) { moDs(); return; }
       chon = Math.max(0, Math.min(hien.length - 1, chon + (e.key === 'ArrowDown' ? 1 : -1))); veDs();
-    } else if (e.key === 'Enter') {
-      if (mo) { e.preventDefault(); chonMuc(hien[chon >= 0 ? chon : 0]); }
+    } else if (e.key === 'Enter' || (e.key === ' ' && o.readOnly)) {
+      if (mo) { e.preventDefault(); chonMuc(hien[chon >= 0 ? chon : 0]); } else if (o.readOnly) { e.preventDefault(); moDs(); }
     } else if (e.key === 'Escape') { if (mo) { e.preventDefault(); e.stopPropagation(); dongDs(); } }
     else if (e.key === 'Tab') { if (mo && o.value.trim() && hien.length === 1) chonMuc(hien[0]); else dongDs(); }
   });
