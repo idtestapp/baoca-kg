@@ -153,7 +153,7 @@ async function manHinhDuyet() {
   $('#main').innerHTML = `<h1>Duyệt báo ca</h1>
     ${boLoc}
     <div class="row sb"><div class="row"><h2 id="d-dem">Chờ duyệt (${X.length})</h2><button class="btn nho hide" id="d-xoa">Xóa lọc</button></div>
-      ${X.length ? '<div class="row"><button class="btn nho" id="chon-het">Chọn tất cả đang hiện</button><button class="btn chinh" id="duyet-chon">Duyệt đã chọn</button></div>' : ''}</div>
+      ${X.length ? '<div class="row hang-duyet"><button class="btn" id="chon-het">Chọn tất cả đang hiện</button><button class="btn chinh" id="duyet-chon">Duyệt đã chọn</button></div>' : ''}</div>
     <div id="d-ds"></div>
     <h2>Yêu cầu sửa chờ xử lý (${yc.length})</h2>
     ${ycHtml || '<div class="card muted">Không có yêu cầu sửa.</div>'}`;

@@ -128,11 +128,14 @@ function veBang(el, cot, dong, { tong = null, rong = 'Không có dữ liệu tro
       ${ds.length > n ? `<div class="row bang-them"><span class="muted small">Đang hiện ${fmtSo(n)}/${fmtSo(ds.length)} hàng</span>
         <button class="btn nho" data-them="${n + BUOC_BANG * 4}">Hiện thêm ${fmtSo(Math.min(BUOC_BANG * 4, ds.length - n))} hàng</button>
         <button class="btn nho" data-them="${ds.length}">Hiện hết</button></div>` : ''}`;
+    // Bảng rộng hơn khung thì thành dạng thẻ ngay (không chờ lượt xét chung), để các khối sau dựng đúng dạng
+    vuaBang($('.scroll', el));
+    const dangThe = !!$('table.dang-the', el);
     if (n > dau) {
       // Cố định độ rộng cột theo bảng đầu để các khối sau thẳng hàng (màn hình hẹp hiện dạng thẻ thì không cần)
       const bang = $('table', el);
       let kieu = '', cg = '';
-      if (!matchMedia('(max-width: 640px)').matches) {
+      if (!matchMedia('(max-width: 640px)').matches && !dangThe) {
         const w = [...bang.rows[0].cells].map((o) => o.getBoundingClientRect().width);
         cg = `<colgroup>${w.map((x) => `<col style="width:${x}px">`).join('')}</colgroup>`;
         kieu = `table-layout:fixed;width:${bang.getBoundingClientRect().width}px`;
@@ -154,7 +157,7 @@ function veBang(el, cot, dong, { tong = null, rong = 'Không có dữ liệu tro
       if (hetSo > n) sau.insertAdjacentHTML('afterend', `<p class="muted small" style="padding:10px 12px">Màn hình này hiện tối đa ${fmtSo(n)}/${fmtSo(hetSo)} hàng. Dùng ô tìm, bộ lọc hoặc Tải Excel để xem phần còn lại.</p>`);
       const dung = (o) => {
         const i = Number(o.dataset.tu), j = Number(o.dataset.den);
-        o.innerHTML = `<table class="t bang-bc${j < n ? ' noi-tiep' : ''}" style="${kieu}">${cg}${ds.slice(i, j).map((r, k) => hang(r, i + k)).join('')}${j < n ? '' : hangTong()}</table>`;
+        o.innerHTML = `<table class="t bang-bc${j < n ? ' noi-tiep' : ''}${dangThe ? ' dang-the' : ''}" style="${kieu}">${cg}${ds.slice(i, j).map((r, k) => hang(r, i + k)).join('')}${j < n ? '' : hangTong()}</table>`;
         const uoc = Math.round(cao * (j - i));
         // Khối ngoài vùng nhìn được trình duyệt bỏ qua dàn trang (content-visibility) và giữ chiều cao ước tính
         o.style.containIntrinsicSize = `auto ${uoc}px`; o.style.height = ''; o.classList.add('da-dung');

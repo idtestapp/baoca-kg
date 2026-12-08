@@ -346,3 +346,36 @@ function nhapLyDo(tieuDe, goiY = '') {
     $('[data-huy]', el).onclick = () => { el.remove(); res(null); };
   });
 }
+
+/* ---------- Bảng vừa khung: không phải kéo ngang ----------
+   Bảng nằm trong khung .scroll mà rộng hơn khung thì chuyển sang dạng thẻ (mỗi hàng một thẻ, nhãn cột cạnh giá trị;
+   màn rộng xếp nhiều thẻ một hàng). Bảng nằm trong khối 2 cột (.luoi-khoi) thì trước hết cho khối đó chiếm cả hàng.
+   Tự xét lại khi nội dung đổi (MutationObserver) và khi khung đổi bề ngang (ResizeObserver); khung có lớp khong-the thì bỏ qua. */
+function vuaBang(sc) {
+  const bang = [...sc.querySelectorAll(':scope > table, :scope > .khoi-sau table')];
+  if (!bang.length || sc.classList.contains('khong-the')) return;
+  const sec = sc.closest('.luoi-khoi > section');
+  bang.forEach((b) => b.classList.remove('dang-the'));
+  if (sec && sec.dataset.tuRong) { sec.classList.remove('rong'); delete sec.dataset.tuRong; }
+  if (!sc.clientWidth) return;
+  const tran = () => sc.scrollWidth > sc.clientWidth + 2;
+  if (!tran()) return;
+  if (sec && !sec.classList.contains('rong')) { sec.classList.add('rong'); sec.dataset.tuRong = '1'; if (!tran()) return; }
+  // Nhãn cho ô chưa có data-nhan: lấy chữ ở hàng tiêu đề cùng cột (bỏ mũi tên sắp xếp)
+  const dau = bang[0].rows[0];
+  const nhan = dau && dau.querySelector('th') ? [...dau.cells].map((c) => c.textContent.replace(/[↓↑]/g, '').trim()) : [];
+  bang.forEach((b) => {
+    b.classList.add('dang-the');
+    for (const tr of b.rows) {
+      if (tr === dau) continue;
+      [...tr.cells].forEach((td, i) => { if (td.tagName === 'TD' && !td.hasAttribute('data-nhan') && nhan[i]) td.dataset.nhan = nhan[i]; });
+    }
+  });
+}
+(() => {
+  const roBang = new ResizeObserver((ds) => { for (const d of ds) { const w = Math.round(d.contentRect.width); if (d.target._rongVua !== w) { d.target._rongVua = w; vuaBang(d.target); } } });
+  let cho = false;
+  const xet = () => { cho = false; document.querySelectorAll('.scroll').forEach((sc) => { if (!sc._theoDoi) { sc._theoDoi = true; roBang.observe(sc); } else vuaBang(sc); }); };
+  const bd = () => new MutationObserver(() => { if (!cho) { cho = true; requestAnimationFrame(xet); } }).observe(document.body, { childList: true, subtree: true });
+  if (document.body) bd(); else document.addEventListener('DOMContentLoaded', bd);
+})();
