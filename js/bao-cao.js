@@ -37,15 +37,36 @@ function LBC() {
 function luuLBC() { try { sessionStorage.setItem('loc-bc', JSON.stringify(S.locBC)); } catch (e) { /* bỏ qua */ } }
 
 // Lọc theo một công nhân hoặc một máy: ít dòng, tải một lượt. Cả xí nghiệp: chia theo ngày, tải song song.
-const layKhoang = (bang, cot, tu, den, nv, may = null) => {
+// soDoan: bảng nhỏ (báo ca, dừng máy) chia ít đoạn hơn để chỉ mất một lượt chờ
+const layKhoang = (bang, cot, tu, den, nv, may = null, soDoan = 24) => {
   const loc = (x) => { if (nv) x = x.eq('nhan_vien_id', nv); if (may) x = x.eq('may_id', may); return x; };
   return nv || may
     ? layHet(() => loc(sb.from(bang).select(cot).gte('ngay_bao_ca', tu).lte('ngay_bao_ca', den)), { sapXep: theoNgayId })
-    : layTheoNgay((a, b) => sb.from(bang).select(cot).gte('ngay_bao_ca', a).lte('ngay_bao_ca', b), tu, den);
+    : layTheoNgay((a, b) => sb.from(bang).select(cot).gte('ngay_bao_ca', a).lte('ngay_bao_ca', b), tu, den, { soDoan });
 };
 const layGC = (tu, den, nv, may) => layKhoang('v_gia_cong', '*', tu, den, nv, may);
-const layDung = (tu, den, nv, may) => layKhoang('v_dung', '*', tu, den, nv, may);
-const layBC = (tu, den) => layKhoang('bao_ca', 'id, nhan_vien_id, ngay_bao_ca, ca_id, gio_cong_phut, trang_thai', tu, den, null);
+const layDung = (tu, den, nv, may) => layKhoang('v_dung', '*', tu, den, nv, may, 6);
+const layBC = (tu, den) => layKhoang('bao_ca', 'id, nhan_vien_id, ngay_bao_ca, ca_id, gio_cong_phut, trang_thai', tu, den, null, null, 6);
+// Bảng tổng cộng sẵn trên máy chủ (17_bao_cao_tong_may_chu.sql): chỉ báo ca đã duyệt, theo một chiều
+const tongGC = async (tu, den, theo, nv = null) => ((await q(sb.rpc('bc_tong_gc', { p_tu: tu, p_den: den, p_theo: theo, p_nv: nv }))) || [])
+  .map(([k1, k2, k3, lan, ok, ng, phut, soNgay, dmT, dmN]) => ({ k1, k2, k3, lan: so(lan), ok: so(ok), ng: so(ng), phut: so(phut), soNgay: so(soNgay), dmT: so(dmT), dmN: so(dmN) }));
+// Danh sách nhân viên thuộc nhóm/tổ đang lọc (null = không lọc)
+const nvTheoLoc = (mapNV) => { const L = LBC(); if (!L.nhom && !L.to) return null; return [...new Set([...S.dm.nv.map((n) => n.id), ...Object.keys(mapNV)])].filter((id) => hopNhomTo(id, mapNV)); };
+// Chi tiết của một hàng báo cáo: chỉ tải khi bấm vào hàng đó
+const layGCDuyet = (tu, den, loc) => layHet(() => loc(sb.from('v_gia_cong').select('*').gte('ngay_bao_ca', tu).lte('ngay_bao_ca', den).eq('trang_thai', 'da_duyet')), { sapXep: theoNgayId });
+const layGCNhieuNV = async (tu, den, ids) => {
+  const phan = []; for (let i = 0; i < ids.length; i += 60) phan.push(ids.slice(i, i + 60));
+  return (await Promise.all(phan.map((x) => layGCDuyet(tu, den, (y) => y.in('nhan_vien_id', x))))).flat().sort(theoNgayId);
+};
+const layGCTheoBaoCa = async (ids) => {
+  const phan = []; for (let i = 0; i < ids.length; i += 150) phan.push(ids.slice(i, i + 150));
+  return (await Promise.all(phan.map((x) => layHet(() => sb.from('v_gia_cong').select('*').in('bao_ca_id', x))))).flat().sort(theoNgayId);
+};
+// Bấm một hàng: báo đang tải nếu chờ quá 0,3 giây, rồi mở ngăn chi tiết
+async function moChiTietTai(tai) {
+  const hen = setTimeout(() => toast('Đang tải chi tiết…'), 300);
+  try { const o = await tai(); if (o) moChiTiet(o); } catch (e) { if (!e.daRoi) toast(thongBaoLoi(e), true); } finally { clearTimeout(hen); }
+}
 async function nhomTaiNgay(ngay) {
   const ds = await q(sb.rpc('nhan_vien_tai_ngay', { p_ngay: ngay }));
   return Object.fromEntries((ds || []).map((x) => [x.nhan_vien_id, x]));
@@ -378,16 +399,17 @@ async function bcTongHopCN() {
   async function nap() {
     $('#bc-nd').innerHTML = '<div class="loading">Đang tải…</div>';
     const tu = L.thang + '-01', den = cuoiThang(L.thang);
-    const [bc, gc, dung, mapNV] = await Promise.all([layBC(tu, den), layGC(tu, den), layDung(tu, den), nhomTaiNgay(den)]);
+    const [bc, tongNV, dung, mapNV] = await Promise.all([layBC(tu, den), tongGC(tu, den, 'nv'), layDung(tu, den), nhomTaiNgay(den)]);
+    const gcNV = new Map(tongNV.map((x) => [x.k1, x]));
     const ids = new Set([...bc.map((b) => b.nhan_vien_id), ...S.dm.nv.filter(laLD).map((n) => n.id)]);
     const dong = [...ids].filter((id) => hopNhomTo(id, mapNV)).map((id) => {
       const n = S.dm.nv.find((x) => x.id === id) || { ma_nv: '', ho_ten: '' }, x = mapNV[id] || {};
       const b = bc.filter((r) => r.nhan_vien_id === id), bd = b.filter((r) => r.trang_thai === 'da_duyet');
-      const g = gc.filter((r) => r.nhan_vien_id === id && r.trang_thai === 'da_duyet');
+      const g = gcNV.get(String(id)) || { phut: 0, ok: 0, ng: 0 };
       const d = dung.filter((r) => r.nhan_vien_id === id && r.trang_thai === 'da_duyet');
       return { id, ma: n.ma_nv, ten: n.ho_ten, nhom: tenNhom(x.nhom_id), to: tenTo(x.to_id), hs: x.he_so ? Number(x.he_so) : null,
-        ngay: bd.length, cong: bd.reduce((s, r) => s + r.gio_cong_phut, 0), may: g.reduce((s, r) => s + r.phut_may, 0),
-        ok: g.reduce((s, r) => s + r.sl_ok, 0), ng: g.reduce((s, r) => s + r.sl_ng, 0), dung: d.reduce((s, r) => s + r.phut, 0), cho: b.length - bd.length };
+        ngay: bd.length, cong: bd.reduce((s, r) => s + r.gio_cong_phut, 0), may: g.phut,
+        ok: g.ok, ng: g.ng, dung: d.reduce((s, r) => s + r.phut, 0), cho: b.length - bd.length };
     }).sort((a, b) => a.ma.localeCompare(b.ma));
     const cot = [
       { t: 'Mã NV', k: 'ma' }, { t: 'Họ tên', k: 'ten' }, { t: 'Nhóm', k: 'nhom' }, { t: 'Tổ', k: 'to' },
@@ -406,14 +428,14 @@ async function bcTongHopCN() {
     $('#bc-nd').innerHTML = `${t('cho') ? `<div class="canh-bao small">Còn ${t('cho')} báo ca chưa duyệt trong tháng: ${chiTiet}. Số liệu bên dưới chưa tính các báo ca này.
       Số ở mục Duyệt chỉ đếm báo ca đã gửi lên đang chờ duyệt (mọi tháng) cộng yêu cầu sửa.</div>` : ''}<p class="muted small goi-y-bam">Bấm vào một dòng để xem chi tiết.</p><div id="bc-bang"></div>`;
     // Bấm vào từng loại chưa duyệt: mở danh sách đúng các báo ca đó (bấm tiếp để mở từng báo ca)
-    $$('[data-xem-tt]').forEach((a) => { a.onclick = () => {
+    $$('[data-xem-tt]').forEach((a) => { a.onclick = () => moChiTietTai(async () => {
       const tt = a.dataset.xemTt, bcs = bc.filter((b) => b.trang_thai === tt && coMat.has(b.nhan_vien_id)), ids = new Set(bcs.map((b) => b.id));
-      moChiTiet({ tieu: `Báo ca ${TRANG_THAI[tt].toLowerCase()} · tháng ${L.thang.slice(5)}/${L.thang.slice(0, 4)}`, phu: `${fmtSo(bcs.length)} báo ca · bấm một dòng để mở báo ca đó`,
-        gop: '', tab: 'bc', bc: bcs, gc: gc.filter((g) => ids.has(g.bao_ca_id)), dung: dung.filter((d) => ids.has(d.bao_ca_id)) });
-    }; });
+      return { tieu: `Báo ca ${TRANG_THAI[tt].toLowerCase()} · tháng ${L.thang.slice(5)}/${L.thang.slice(0, 4)}`, phu: `${fmtSo(bcs.length)} báo ca · bấm một dòng để mở báo ca đó`,
+        gop: '', tab: 'bc', bc: bcs, gc: await layGCTheoBaoCa([...ids]), dung: dung.filter((d) => ids.has(d.bao_ca_id)) };
+    }); });
     veBang($('#bc-bang'), cot, dong, { tong: { ngay: fmtSo(t('ngay')), cong: fmtGio(t('cong')), may: fmtGio(t('may')), ok: fmtSo(t('ok')), ng: fmtSo(t('ng')), dung: fmtGio(t('dung')), cho: fmtSo(t('cho')) },
-      moDong: (r) => moChiTiet({ tieu: `${r.ma} · ${r.ten}`, phu: `Tháng ${L.thang.slice(5)}/${L.thang.slice(0, 4)} · gia công, dừng/chờ: báo ca đã duyệt; tab Báo ca: mọi trạng thái`, gop: 'ngay',
-        gc: gc.filter((g) => g.nhan_vien_id === r.id && g.trang_thai === 'da_duyet'), dung: dung.filter((d) => d.nhan_vien_id === r.id && d.trang_thai === 'da_duyet'), bc: bc.filter((b) => b.nhan_vien_id === r.id) }) });
+      moDong: (r) => moChiTietTai(async () => ({ tieu: `${r.ma} · ${r.ten}`, phu: `Tháng ${L.thang.slice(5)}/${L.thang.slice(0, 4)} · gia công, dừng/chờ: báo ca đã duyệt; tab Báo ca: mọi trạng thái`, gop: 'ngay',
+        gc: await layGCDuyet(tu, den, (x) => x.eq('nhan_vien_id', r.id)), dung: dung.filter((d) => d.nhan_vien_id === r.id && d.trang_thai === 'da_duyet'), bc: bc.filter((b) => b.nhan_vien_id === r.id) })) });
     S.xuatExcel = () => taiExcel(`Tong_hop_thang_${L.thang}.xlsx`, [{ ten: 'Tong hop ' + L.thang, rows: rowsExcel(cot, dong), cols: [8, 24, 22, 16, 6, 10, 10, 10, 8, 8, 12, 10] }]);
   }
   await nap();
@@ -578,26 +600,43 @@ async function bcNG() {
   veBoLoc('khoang', nap, { them, ganThem: (doi) => { $('#l-theo').onchange = () => { L.theoNG = $('#l-theo').value; doi(); }; $('#l-loi').onchange = () => { L.loiNG = $('#l-loi').value; doi(); }; } });
   async function nap() {
     $('#bc-nd').innerHTML = '<div class="loading">Đang tải…</div>';
-    const [gcAll, mapNV, bu] = await Promise.all([layGC(L.tu, L.den), nhomTaiNgay(L.den), q(sb.rpc('ng_chua_giao_bu'))]);
+    // Chỉ tải các dòng có NG (ít); số OK theo từng nhóm và tổng OK lấy từ bảng tổng cộng sẵn trên máy chủ
+    const [mapNV, bu] = await Promise.all([nhomTaiNgay(L.den), q(sb.rpc('ng_chua_giao_bu'))]);
+    const nvLoc = nvTheoLoc(mapNV);
+    const theoSrv = { chi_tiet: 'chi_tiet', nguyen_cong: 'nguyen_cong', may: 'may', cong_nhan: 'nv', ngay: 'ngay', nguyen_nhan: 'ngay' }[L.theoNG];
+    const [ngAll, tongSrv] = await Promise.all([
+      layTheoNgay((a, b) => sb.from('v_gia_cong').select('*').gte('ngay_bao_ca', a).lte('ngay_bao_ca', b).eq('trang_thai', 'da_duyet').gt('sl_ng', 0), L.tu, L.den, { soDoan: 4 }),
+      L.loiNG ? Promise.resolve([]) : tongGC(L.tu, L.den, theoSrv, nvLoc)]);
     L.loiNG ||= '';
     const khopLoi = (x) => !L.loiNG || (L.loiNG === 'chua' ? !x.loi_id : String(x.loi_id) === L.loiNG);
     // Khi chỉ xem một nguyên nhân: mỗi dòng chỉ tính phần NG của nguyên nhân đó
-    const gc = gcAll.filter((g) => g.trang_thai === 'da_duyet' && hopNhomTo(g.nhan_vien_id, mapNV))
+    const gc = ngAll.filter((g) => hopNhomTo(g.nhan_vien_id, mapNV))
       .filter((g) => !L.loiNG || loiCua(g).some(khopLoi))
       .map((g) => (L.loiNG ? { ...g, ng_chi_tiet: loiCua(g).filter(khopLoi), sl_ng: loiCua(g).filter(khopLoi).reduce((s2, x) => s2 + x.sl, 0) } : g));
-    const khoa = { chi_tiet: (g) => `${g.ten_san_pham} – ${g.chi_tiet}`, nguyen_cong: (g) => g.ten_nguyen_cong, may: (g) => `${g.ma_may} · ${g.ten_may}`,
-      cong_nhan: (g) => `${maNV(g.nhan_vien_id)} · ${tenNV(g.nhan_vien_id)}`, ngay: (g) => g.ngay_bao_ca }[L.theoNG];
+    // Khóa nhóm của một dòng chi tiết và của một hàng bảng tổng phải giống nhau
+    const KHOA = {
+      chi_tiet: { dong: (g) => `${g.ten_san_pham}\u0001${g.chi_tiet}`, tong: (x) => `${x.k1}\u0001${x.k2}`, ten: (g) => `${g.ten_san_pham} – ${g.chi_tiet}`,
+        loc: (g) => (y) => y.eq('ten_san_pham', g.ten_san_pham).eq('chi_tiet', g.chi_tiet) },
+      nguyen_cong: { dong: (g) => g.ten_nguyen_cong, tong: (x) => x.k1, ten: (g) => g.ten_nguyen_cong, loc: (g) => (y) => y.eq('ten_nguyen_cong', g.ten_nguyen_cong) },
+      may: { dong: (g) => String(g.may_id), tong: (x) => x.k1, ten: (g) => `${g.ma_may} · ${g.ten_may}`, loc: (g) => (y) => y.eq('may_id', g.may_id) },
+      cong_nhan: { dong: (g) => String(g.nhan_vien_id), tong: (x) => x.k1, ten: (g) => `${maNV(g.nhan_vien_id)} · ${tenNV(g.nhan_vien_id)}`, loc: (g) => (y) => y.eq('nhan_vien_id', g.nhan_vien_id) },
+      ngay: { dong: (g) => g.ngay_bao_ca, tong: (x) => x.k1, ten: (g) => g.ngay_bao_ca, loc: (g) => (y) => y.eq('ngay_bao_ca', g.ngay_bao_ca) },
+    }[L.theoNG];
+    const okTong = new Map(KHOA ? tongSrv.map((x) => [KHOA.tong(x), x.ok]) : []);
     const m = new Map();
-    if (L.theoNG !== 'nguyen_nhan') gc.forEach((g) => {
-      const k = khoa(g); const x = m.get(k) || { ten: k, ok: 0, ng: 0, bb: new Set(), loi: new Map(), rows: [] };
+    if (KHOA) gc.forEach((g) => {
+      const k = KHOA.dong(g); const x = m.get(k) || { ten: KHOA.ten(g), mau: g, ok: 0, ng: 0, bb: new Set(), loi: new Map(), rows: [] };
       x.rows.push(g);
       x.ok += g.sl_ok; x.ng += g.sl_ng; if (g.so_bien_ban) x.bb.add(g.so_bien_ban);
       loiCua(g).forEach((l) => { const t = l.loi_id ? tenLoi(l.loi_id) : 'Chưa ghi'; x.loi.set(t, (x.loi.get(t) || 0) + l.sl); });
       m.set(k, x);
     });
+    // Không lọc nguyên nhân: OK của nhóm gồm cả các dòng chỉ có OK (lấy từ máy chủ)
+    if (!L.loiNG) m.forEach((x, k) => { if (okTong.has(k)) x.ok = okTong.get(k); });
     const dong = [...m.values()].filter((x) => x.ng > 0).map((x) => ({ ...x, tl: x.ok + x.ng ? x.ng / (x.ok + x.ng) : 0, bbs: [...x.bb].join(', '),
-      loiTxt: [...x.loi].sort((a, b) => b[1] - a[1]).map(([t, n]) => `${t} ${n}`).join('; ') })).sort((a, b) => b.ng - a.ng);
-    const tOk = gc.reduce((s, g) => s + g.sl_ok, 0), tNg = gc.reduce((s, g) => s + g.sl_ng, 0);
+      loiTxt: [...x.loi].sort((a, b) => b[1] - a[1]).map(([t, n]) => `${t} ${n}`).join('; ') })).sort((a, b) => b.ng - a.ng || SO_SANH_CHU.compare(a.ten, b.ten));
+    const tOk = L.loiNG ? gc.reduce((s, g) => s + g.sl_ok, 0) : tongSrv.reduce((s, x) => s + x.ok, 0);
+    const tNg = gc.reduce((s, g) => s + g.sl_ng, 0);
     const mL = new Map();
     gc.filter((g) => g.sl_ng > 0).forEach((g) => {
       (g.ng_chi_tiet && g.ng_chi_tiet.length ? g.ng_chi_tiet : [{ loi_id: null, sl: g.sl_ng }]).forEach((x) => {
@@ -626,7 +665,9 @@ async function bcNG() {
       <h2>NG theo ${THEO_NG[L.theoNG].toLowerCase()}</h2><div id="b1"></div>
       <h2>NG chưa giao bù (mọi thời điểm)</h2><div id="b2"></div>`;
     const ctLoi = (r) => moChiTiet({ tieu: `NG: ${r.ten}`, phu: `${kyChu()} · báo ca đã duyệt`, gop: 'chi_tiet', gc: r.rows });
-    const ctNhom = (r) => moChiTiet({ tieu: `${THEO_NG[L.theoNG]}: ${L.theoNG === 'ngay' ? ngayVN(r.ten) : r.ten}`, phu: `${kyChu()} · báo ca đã duyệt · gồm cả dòng chỉ có OK`, gop: 'loi', gc: r.rows });
+    const ctNhom = (r) => moChiTietTai(async () => ({ tieu: `${THEO_NG[L.theoNG]}: ${L.theoNG === 'ngay' ? ngayVN(r.ten) : r.ten}`,
+      phu: `${kyChu()} · báo ca đã duyệt${L.loiNG ? '' : ' · gồm cả dòng chỉ có OK'}`, gop: 'loi',
+      gc: L.loiNG ? r.rows : (await layGCDuyet(L.tu, L.den, KHOA.loc(r.mau))).filter((g) => hopNhomTo(g.nhan_vien_id, mapNV)) }));
     if ($('#b0')) veBang($('#b0'), cotLoi, theoLoi, { rong: 'Không có NG trong kỳ.', moDong: ctLoi });
     veBang($('#b1'), cot, dongBang, { rong: 'Không có NG trong kỳ.', moDong: L.theoNG === 'nguyen_nhan' ? ctLoi : ctNhom });
     const cotBu = [{ t: 'Chi tiết', k: 'ct', h: (r) => `${esc(r.ct)}<div class="muted small">${esc(r.sp)}</div>` }, { t: 'Phiếu', k: 'phieu' }, { t: 'NG đã duyệt', k: 'ng_duyet', n: true },
@@ -650,16 +691,17 @@ async function bcMay() {
   veBoLoc('khoang', nap);
   async function nap() {
     $('#bc-nd').innerHTML = '<div class="loading">Đang tải…</div>';
-    const [gcAll, dAll] = await Promise.all([layGC(L.tu, L.den), layDung(L.tu, L.den)]);
-    const gc = gcAll.filter((g) => g.trang_thai === 'da_duyet'), dung = dAll.filter((d) => d.trang_thai === 'da_duyet' && d.loai === 'dung_may');
+    const [tongMay, dAll] = await Promise.all([tongGC(L.tu, L.den, 'may'), layDung(L.tu, L.den)]);
+    const gcMay = new Map(tongMay.map((x) => [Number(x.k1), x]));
+    const dung = dAll.filter((d) => d.trang_thai === 'da_duyet' && d.loai === 'dung_may');
     const den = L.den > homNay() ? homNay() : L.den;
     const soNgay = Math.max(1, soNgayGiua(L.tu, den));
     const nguong = so(S.dm.ch.nguong_gio_cong_phut) || 480;
-    const dong = S.dm.may.filter((m) => (m.dang_dung || gc.some((g) => g.may_id === m.id)) && (!L.nhom || String(m.nhom_id || '') === L.nhom)).map((m) => {
-      const g = gc.filter((x) => x.may_id === m.id), d = dung.filter((x) => x.may_id === m.id);
-      const chay = g.reduce((s, x) => s + x.phut_may, 0);
-      return { id: m.id, ma: m.ma_may, ten: m.ten_may, nhom: tenNhom(m.nhom_id), ngay: new Set(g.map((x) => x.ngay_bao_ca)).size, chay, dung: d.reduce((s, x) => s + x.phut, 0),
-        ok: g.reduce((s, x) => s + x.sl_ok, 0), tl: chay / (soNgay * nguong) };
+    const dong = S.dm.may.filter((m) => (m.dang_dung || gcMay.has(m.id)) && (!L.nhom || String(m.nhom_id || '') === L.nhom)).map((m) => {
+      const g = gcMay.get(m.id) || { soNgay: 0, phut: 0, ok: 0 }, d = dung.filter((x) => x.may_id === m.id);
+      const chay = g.phut;
+      return { id: m.id, ma: m.ma_may, ten: m.ten_may, nhom: tenNhom(m.nhom_id), ngay: g.soNgay, chay, dung: d.reduce((s, x) => s + x.phut, 0),
+        ok: g.ok, tl: chay / (soNgay * nguong) };
     }).sort((a, b) => b.tl - a.tl);
     const khongChay = dong.filter((r) => !r.chay).length;
     const cot = [{ t: 'Mã máy', k: 'ma' }, { t: 'Tên máy', k: 'ten' }, { t: 'Nhóm', k: 'nhom' }, { t: 'Ngày có báo ca', k: 'ngay', n: true },
@@ -668,8 +710,8 @@ async function bcMay() {
     $('#bc-nd').innerHTML = `<div class="the-so"><div class="o-so"><span>Số máy</span><b>${dong.length}</b></div><div class="o-so ${khongChay ? 'xau' : ''}"><span>Máy không chạy trong kỳ</span><b>${khongChay}</b></div>
         <div class="o-so"><span>Tổng giờ chạy</span><b>${fmtGio(dong.reduce((s, r) => s + r.chay, 0))}</b></div><div class="o-so"><span>Tổng giờ dừng</span><b>${fmtGio(dong.reduce((s, r) => s + r.dung, 0))}</b></div></div>
       <p class="muted small">${kyChu()} · ${soNgay} ngày × ${fmtSo(nguong)} phút (ngưỡng giờ làm việc/ngày) = 100%. Chỉ tính báo ca đã duyệt. Lọc nhóm theo nhóm gắn với máy. Bấm một máy để xem mọi việc đã làm trên máy đó.</p><div id="bc-bang"></div>`;
-    veBang($('#bc-bang'), cot, dong, { moDong: (r) => moChiTiet({ tieu: `Máy ${r.ma} · ${r.ten}`, phu: `${kyChu()} · báo ca đã duyệt`, gop: 'ngay',
-      gc: gc.filter((g) => g.may_id === r.id), dung: dung.filter((d) => d.may_id === r.id) }) });
+    veBang($('#bc-bang'), cot, dong, { moDong: (r) => moChiTietTai(async () => ({ tieu: `Máy ${r.ma} · ${r.ten}`, phu: `${kyChu()} · báo ca đã duyệt`, gop: 'ngay',
+      gc: await layGCDuyet(L.tu, L.den, (x) => x.eq('may_id', r.id)), dung: dung.filter((d) => d.may_id === r.id) })) });
     S.xuatExcel = () => taiExcel(`Su_dung_may_${tenFileKy()}.xlsx`, [{ ten: 'Su dung may', rows: rowsExcel(cot, dong), cols: [12, 28, 20, 10, 10, 10, 8, 12] }]);
   }
   await nap();
@@ -710,14 +752,14 @@ async function bcNhom() {
   async function nap() {
     $('#bc-nd').innerHTML = '<div class="loading">Đang tải…</div>';
     const n = soNgayGiua(L.tu, L.den), tuTr = congNgay(L.tu, -n), denTr = congNgay(L.tu, -1);
-    const [bc, gc, dung, gcTr, mapNV] = await Promise.all([layBC(L.tu, L.den), layGC(L.tu, L.den), layDung(L.tu, L.den), layGC(tuTr, denTr), nhomTaiNgay(L.den)]);
+    const [bc, gc, dung, gcTr, mapNV] = await Promise.all([layBC(L.tu, L.den), tongGC(L.tu, L.den, 'nv'), layDung(L.tu, L.den), tongGC(tuTr, denTr, 'nv'), nhomTaiNgay(L.den)]);
     const ten = (id) => { const x = mapNV[id] || {}; return L.mucNhom === 'to' ? tenTo(x.to_id) || 'Chưa xếp tổ' : tenNhom(x.nhom_id) || 'Chưa xếp nhóm'; };
     const m = new Map();
-    const lay = (k) => { if (!m.has(k)) m.set(k, { ten: k, nguoi: new Set(), cong: 0, may: 0, ok: 0, ng: 0, dung: 0, mayTr: 0, rGc: [], rDung: [], rBc: [] }); return m.get(k); };
+    const lay = (k) => { if (!m.has(k)) m.set(k, { ten: k, nguoi: new Set(), cong: 0, may: 0, ok: 0, ng: 0, dung: 0, mayTr: 0, nvGc: [], rDung: [], rBc: [] }); return m.get(k); };
     bc.filter((b) => b.trang_thai === 'da_duyet').forEach((b) => { const x = lay(ten(b.nhan_vien_id)); x.nguoi.add(b.nhan_vien_id); x.cong += b.gio_cong_phut; x.rBc.push(b); });
-    gc.filter((g) => g.trang_thai === 'da_duyet').forEach((g) => { const x = lay(ten(g.nhan_vien_id)); x.may += g.phut_may; x.ok += g.sl_ok; x.ng += g.sl_ng; x.rGc.push(g); });
+    gc.forEach((g) => { const x = lay(ten(g.k1)); x.may += g.phut; x.ok += g.ok; x.ng += g.ng; x.nvGc.push(g.k1); });
     dung.filter((d) => d.trang_thai === 'da_duyet').forEach((d) => { const x = lay(ten(d.nhan_vien_id)); x.dung += d.phut; x.rDung.push(d); });
-    gcTr.filter((g) => g.trang_thai === 'da_duyet').forEach((g) => { lay(ten(g.nhan_vien_id)).mayTr += g.phut_may; });
+    gcTr.forEach((g) => { lay(ten(g.k1)).mayTr += g.phut; });
     const dong = [...m.values()].map((x) => ({ ...x, nguoi: x.nguoi.size, tl: x.ok + x.ng ? x.ng / (x.ok + x.ng) : 0, doi: x.mayTr ? (x.may - x.mayTr) / x.mayTr : null })).sort((a, b) => b.may - a.may);
     const cot = [{ t: L.mucNhom === 'to' ? 'Tổ' : 'Nhóm', k: 'ten' }, { t: 'Số người', k: 'nguoi', n: true },
       { t: 'Giờ công', k: 'cong', n: true, h: (r) => fmtGio(r.cong), x: (r) => r.cong / 60 }, { t: 'Giờ máy', k: 'may', n: true, h: (r) => fmtGio(r.may), x: (r) => r.may / 60 },
@@ -728,7 +770,8 @@ async function bcNhom() {
     $('#bc-nd').innerHTML = `<p class="muted small">${kyChu()}, so với ${ngayVN(tuTr)} – ${ngayVN(denTr)}. Nhóm, tổ lấy theo hồ sơ công nhân tại ${ngayVN(L.den)}. Chỉ tính báo ca đã duyệt.</p><div id="bc-bang"></div>`;
     const t = (k) => dong.reduce((s, r) => s + so(r[k]), 0);
     veBang($('#bc-bang'), cot, dong, { tong: { nguoi: fmtSo(t('nguoi')), cong: fmtGio(t('cong')), may: fmtGio(t('may')), ok: fmtSo(t('ok')), ng: fmtSo(t('ng')), dung: fmtGio(t('dung')), mayTr: fmtGio(t('mayTr')) },
-      moDong: (r) => moChiTiet({ tieu: `${L.mucNhom === 'to' ? 'Tổ' : 'Nhóm'}: ${r.ten}`, phu: `${kyChu()} · báo ca đã duyệt`, gop: 'cong_nhan', gc: r.rGc, dung: r.rDung, bc: r.rBc }) });
+      moDong: (r) => moChiTietTai(async () => ({ tieu: `${L.mucNhom === 'to' ? 'Tổ' : 'Nhóm'}: ${r.ten}`, phu: `${kyChu()} · báo ca đã duyệt`, gop: 'cong_nhan',
+        gc: r.nvGc.length ? await layGCNhieuNV(L.tu, L.den, r.nvGc) : [], dung: r.rDung, bc: r.rBc })) });
     S.xuatExcel = () => taiExcel(`Tong_hop_${L.mucNhom}_${tenFileKy()}.xlsx`, [{ ten: L.mucNhom === 'to' ? 'Theo to' : 'Theo nhom', rows: rowsExcel(cot, dong) }]);
   }
   await nap();
@@ -742,18 +785,9 @@ async function bcNguyenCong() {
   veBoLoc('khoang', nap, { nhomTo: false, them, ganThem: (doi) => { $('#l-muc').onchange = () => { L.mucNC = $('#l-muc').value; doi(); }; } });
   async function nap() {
     $('#bc-nd').innerHTML = '<div class="loading">Đang tải…</div>';
-    const gc = (await layGC(L.tu, L.den)).filter((g) => g.trang_thai === 'da_duyet');
     const ct = L.mucNC === 'chi_tiet';
-    const m = new Map();
-    gc.forEach((g) => {
-      const k = ct ? `${g.ten_san_pham}|${g.chi_tiet}|${g.ten_nguyen_cong}` : g.ten_nguyen_cong;
-      const x = m.get(k) || { sp: g.ten_san_pham, ct: g.chi_tiet, nc: g.ten_nguyen_cong, lan: 0, sl: 0, phut: 0, dmT: 0, dmN: 0, rows: [] };
-      x.rows.push(g);
-      x.lan++; x.sl += g.sl_ok + g.sl_ng; x.phut += g.phut_may;
-      if (g.tg_dinh_muc_phut) { x.dmT += Number(g.tg_dinh_muc_phut); x.dmN++; }
-      m.set(k, x);
-    });
-    const dong = [...m.values()].map((x) => { const tt = x.sl ? x.phut / x.sl : null, dm = x.dmN ? x.dmT / x.dmN : null; return { ...x, tt, dm, lech: tt && dm ? (tt - dm) / dm : null }; })
+    const tong = await tongGC(L.tu, L.den, ct ? 'sp_ct_nc' : 'nguyen_cong');
+    const dong = tong.map((g) => ({ sp: ct ? g.k1 : '', ct: ct ? g.k2 : '', nc: ct ? g.k3 : g.k1, lan: g.lan, sl: g.ok + g.ng, phut: g.phut, dmT: g.dmT, dmN: g.dmN })).map((x) => { const tt = x.sl ? x.phut / x.sl : null, dm = x.dmN ? x.dmT / x.dmN : null; return { ...x, tt, dm, lech: tt && dm ? (tt - dm) / dm : null }; })
       .sort((a, b) => b.phut - a.phut);
     const cot = [...(ct ? [{ t: 'Sản phẩm', k: 'sp' }, { t: 'Chi tiết', k: 'ct' }] : []), { t: 'Nguyên công', k: 'nc' }, { t: 'Số dòng báo ca', k: 'lan', n: true },
       { t: 'SL (OK+NG)', k: 'sl', n: true }, { t: 'Phút máy', k: 'phut', n: true },
@@ -761,7 +795,8 @@ async function bcNguyenCong() {
       { t: 'Định mức (phút)', k: 'dm', n: true, h: (r) => (r.dm === null ? '' : r.dm.toLocaleString('vi-VN', { maximumFractionDigits: 1 })), x: (r) => r.dm ?? '' },
       { t: 'Chênh lệch', k: 'lech', n: true, h: (r) => (r.lech === null ? '' : `<span style="color:var(--${r.lech > 0 ? 'do' : 'luc'})">${r.lech > 0 ? '+' : ''}${fmtPT(r.lech)}</span>`), x: (r) => r.lech ?? '' }];
     $('#bc-nd').innerHTML = `<p class="muted small">${kyChu()} · Phút/SP = tổng phút máy ÷ tổng SL (OK + NG); phút của các dòng gia công dở cũng được cộng vào. Chỉ tính báo ca đã duyệt. Bấm một dòng để xem từng lần làm.</p><div id="bc-bang"></div>`;
-    veBang($('#bc-bang'), cot, dong, { moDong: (r) => moChiTiet({ tieu: ct ? `${r.ct} · ${r.nc}` : `Nguyên công ${r.nc}`, phu: `${ct ? r.sp + ' · ' : ''}${kyChu()} · báo ca đã duyệt`, gop: ct ? 'cong_nhan' : 'chi_tiet', gc: r.rows }) });
+    veBang($('#bc-bang'), cot, dong, { moDong: (r) => moChiTietTai(async () => ({ tieu: ct ? `${r.ct} · ${r.nc}` : `Nguyên công ${r.nc}`, phu: `${ct ? r.sp + ' · ' : ''}${kyChu()} · báo ca đã duyệt`, gop: ct ? 'cong_nhan' : 'chi_tiet',
+      gc: await layGCDuyet(L.tu, L.den, (x) => (ct ? x.eq('ten_san_pham', r.sp).eq('chi_tiet', r.ct) : x).eq('ten_nguyen_cong', r.nc)) })) });
     S.xuatExcel = () => taiExcel(`Thoi_gian_nguyen_cong_${tenFileKy()}.xlsx`, [{ ten: 'Thoi gian thuc te', rows: rowsExcel(cot, dong) }]);
   }
   await nap();
