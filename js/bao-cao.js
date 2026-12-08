@@ -36,18 +36,9 @@ function LBC() {
 }
 function luuLBC() { try { sessionStorage.setItem('loc-bc', JSON.stringify(S.locBC)); } catch (e) { /* bỏ qua */ } }
 
-async function layHet(taoQuery) {
-  const out = [];
-  for (let i = 0; ; i += 1000) {
-    const d = await q(taoQuery().range(i, i + 999));
-    out.push(...d);
-    if (d.length < 1000) break;
-  }
-  return out;
-}
-const layGC = (tu, den, nv) => layHet(() => { let x = sb.from('v_gia_cong').select('*').gte('ngay_bao_ca', tu).lte('ngay_bao_ca', den); if (nv) x = x.eq('nhan_vien_id', nv); return x.order('ngay_bao_ca').order('id'); });
-const layDung = (tu, den, nv) => layHet(() => { let x = sb.from('v_dung').select('*').gte('ngay_bao_ca', tu).lte('ngay_bao_ca', den); if (nv) x = x.eq('nhan_vien_id', nv); return x.order('ngay_bao_ca').order('id'); });
-const layBC = (tu, den) => layHet(() => sb.from('bao_ca').select('id, nhan_vien_id, ngay_bao_ca, ca_id, gio_cong_phut, trang_thai').gte('ngay_bao_ca', tu).lte('ngay_bao_ca', den).order('ngay_bao_ca').order('id'));
+const layGC = (tu, den, nv) => layHet(() => { let x = sb.from('v_gia_cong').select('*').gte('ngay_bao_ca', tu).lte('ngay_bao_ca', den); if (nv) x = x.eq('nhan_vien_id', nv); return x; }, { sapXep: theoNgayId });
+const layDung = (tu, den, nv) => layHet(() => { let x = sb.from('v_dung').select('*').gte('ngay_bao_ca', tu).lte('ngay_bao_ca', den); if (nv) x = x.eq('nhan_vien_id', nv); return x; }, { sapXep: theoNgayId });
+const layBC = (tu, den) => layHet(() => sb.from('bao_ca').select('id, nhan_vien_id, ngay_bao_ca, ca_id, gio_cong_phut, trang_thai').gte('ngay_bao_ca', tu).lte('ngay_bao_ca', den), { sapXep: theoNgayId });
 async function nhomTaiNgay(ngay) {
   const ds = await q(sb.rpc('nhan_vien_tai_ngay', { p_ngay: ngay }));
   return Object.fromEntries((ds || []).map((x) => [x.nhan_vien_id, x]));
@@ -147,7 +138,11 @@ function veBoLoc(kieu, nap, { nhomTo = true, them = '', ganThem = null } = {}) {
     ${nhomTo ? `<label class="f"><span>Nhóm</span><select id="l-nhom"><option value="">Tất cả nhóm</option>${S.dm.nhom.map((x) => `<option value="${x.id}" ${String(x.id) === L.nhom ? 'selected' : ''}>${esc(x.ten)}</option>`).join('')}</select></label>
       ${S.dm.to.length ? `<label class="f"><span>Tổ</span><select id="l-to"><option value="">Tất cả tổ</option>${S.dm.to.map((x) => `<option value="${x.id}" ${String(x.id) === L.to ? 'selected' : ''}>${esc(x.ten)}</option>`).join('')}</select></label>` : ''}` : ''}
     ${them}</div>`;
-  const doi = () => { luuLBC(); nap(); };
+  // Đổi bộ lọc: lần tải trước (nếu chưa xong) tự dừng, chỉ lần tải mới nhất được hiện; lỗi thì báo ngay trong vùng báo cáo
+  const doi = () => {
+    luuLBC(); S.luot = (S.luot || 0) + 1;
+    Promise.resolve(nap()).catch((e) => { if (e && e.daRoi) return; console.error(e); const nd = $('#bc-nd'); if (nd) nd.innerHTML = `<div class="loi">${esc(thongBaoLoi(e))}</div>`; });
+  };
   const gan = (id, k) => { const el = $(id); if (el) el.onchange = () => { if (el.value) { L[k] = el.value; doi(); } }; };
   gan('#l-thang', 'thang'); gan('#l-ngay', 'ngay');
   if ($('#l-tu')) {
@@ -376,7 +371,8 @@ async function bcTienDo() {
   const ds = await q(sb.from('phieu_giao_viec').select('id, so_phieu, so_lenh_kh, tien_do_hoan_thanh, uu_tien, dong_cong_viec(id, stt, ten_san_pham, chi_tiet, sl_giao, trang_thai, dong_cv_nguyen_cong(nguyen_cong_id, thu_tu))').eq('trang_thai', 'mo'));
   const dongs = ds.flatMap((p) => p.dong_cong_viec.map((d) => ({ ...d, p })));
   const td = [];
-  for (let i = 0; i < dongs.length; i += 300) td.push(...await q(sb.rpc('tien_do_dong', { p_dong_ids: dongs.slice(i, i + 300).map((d) => d.id) })));
+  // Mỗi dòng tối đa vài nguyên công: gửi 100 dòng mỗi lần để kết quả không vượt 1.000 dòng của máy chủ
+  for (let i = 0; i < dongs.length; i += 100) td.push(...await q(sb.rpc('tien_do_dong', { p_dong_ids: dongs.slice(i, i + 100).map((d) => d.id) })));
   const hn = homNay();
   const tatCa = dongs.flatMap((d) => {
     const r = td.filter((x) => x.dong_cv_id === d.id);

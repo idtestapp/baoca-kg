@@ -57,6 +57,24 @@ function ngayVN(iso) {
   const [y, m, d] = String(iso).slice(0, 10).split('-');
   return `${d}/${m}/${y}`;
 }
+/* Tải hết kết quả của một truy vấn, vượt giới hạn 1.000 dòng mỗi lần của máy chủ.
+   Phân trang theo id (keyset): mỗi trang nhanh như nhau dù ở đầu hay cuối danh sách.
+   taoQuery() trả về truy vấn đã có select + bộ lọc, CHƯA có order/limit. giam = true: id lớn trước. */
+async function layHet(taoQuery, { giam = false, sapXep = null } = {}) {
+  const out = [];
+  for (let cuoi = null; ;) {
+    let x = taoQuery();
+    if (cuoi !== null) x = giam ? x.lt('id', cuoi) : x.gt('id', cuoi);
+    const d = await q(x.order('id', { ascending: !giam }).limit(1000));
+    out.push(...d);
+    if (d.length < 1000) break;
+    cuoi = d[d.length - 1].id;
+  }
+  if (sapXep) out.sort(sapXep);
+  return out;
+}
+const theoNgayId = (a, b) => (a.ngay_bao_ca < b.ngay_bao_ca ? -1 : a.ngay_bao_ca > b.ngay_bao_ca ? 1 : a.id - b.id);
+
 // Ngày giờ: luôn ngày trước, tháng sau, năm đủ 4 số, rồi đến giờ (vd 30/11/2026 14:07)
 function gioVN(ts) {
   if (!ts) return '';
@@ -147,15 +165,22 @@ function toast(msg, loi = false) {
   $('#toast').appendChild(d);
   setTimeout(() => d.remove(), loi ? 6000 : 3000);
 }
+/* Gọi máy chủ. Nếu trong lúc chờ người dùng đã chuyển sang màn hình khác (S.luot đổi) thì dừng luôn phần việc cũ,
+   tránh việc màn hình cũ ghi đè hoặc báo lỗi lên màn hình mới. */
+class DaChuyenManHinh extends Error { constructor() { super('Đã chuyển màn hình'); this.daRoi = true; } }
 async function q(promise) {
+  const luot = S.luot;
   const { data, error } = await promise;
+  if (luot !== S.luot) throw new DaChuyenManHinh();
   if (error) throw error;
   return data;
 }
+// Lỗi "đã chuyển màn hình" không phải lỗi thật: bỏ qua, không báo
+window.addEventListener('unhandledrejection', (e) => { if (e.reason && e.reason.daRoi) e.preventDefault(); });
 async function chay(btn, fn) {
   if (btn) btn.disabled = true;
   try { return await fn(); }
-  catch (e) { console.error(e); toast(thongBaoLoi(e), true); return undefined; }
+  catch (e) { if (e && e.daRoi) return undefined; console.error(e); toast(thongBaoLoi(e), true); return undefined; }
   finally { if (btn) btn.disabled = false; }
 }
 const coVai = (v) => !!S.me && S.me.vai_tro.includes(v);

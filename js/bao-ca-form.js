@@ -25,11 +25,14 @@ async function moFormGiaCong(b, g, luu) {
     <p class="muted small">Chưa xong chiếc nào trong ngày thì để OK = 0, NG = 0 và chỉ ghi phút máy (gia công dở).</p>
     <div class="actions"><button class="btn chinh" id="gc-luu">Lưu</button><button class="btn" id="gc-huy">Hủy</button></div>`, (m) => {
     const veDs = (loc = '') => {
-      const l = loc.toLowerCase();
-      $('#gc-ds', m).innerHTML = dongs.filter((d) => !l || `${d.chi_tiet} ${d.ten_san_pham} ${d.phieu_giao_viec.so_phieu} ${d.phieu_giao_viec.so_lenh_kh || ''}`.toLowerCase().includes(l))
+      // Gõ không dấu, nhiều từ: dòng nào chứa đủ các từ là khớp
+      const tu = boDau(loc).split(/\s+/).filter(Boolean);
+      const khop = dongs.filter((d) => { const t = boDau(`${d.chi_tiet} ${d.ten_san_pham} ${d.phieu_giao_viec.so_phieu} ${d.phieu_giao_viec.so_lenh_kh || ''}`); return tu.every((w) => t.includes(w)); });
+      $('#gc-ds', m).innerHTML = khop
         .slice(0, 60).map((d) => `<div data-d="${d.id}" class="${dongChon && dongChon.id === d.id ? 'on' : ''}">${esc(nhanDong(d))}
           <small>${esc(d.phieu_giao_viec.so_phieu)}${d.phieu_giao_viec.so_lenh_kh ? ' · KH ' + esc(d.phieu_giao_viec.so_lenh_kh) : ''} · giao ${d.sl_giao}</small></div>`).join('')
         || '<div class="muted">Không có dòng công việc đang mở phù hợp.</div>';
+      if (khop.length > 60) $('#gc-ds', m).insertAdjacentHTML('beforeend', `<div class="muted small">Còn ${fmtSo(khop.length - 60)} dòng nữa (tổng ${fmtSo(dongs.length)} dòng đang mở) — gõ thêm số phiếu, tên chi tiết để thu hẹp.</div>`);
     };
     const veNC = async () => {
       if (!dongChon) { $('#gc-nc', m).innerHTML = '<option value="">— Chọn dòng công việc trước —</option>'; return; }

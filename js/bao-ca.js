@@ -16,10 +16,10 @@ function tongBaoCa(b) {
 async function danhSachBaoCa() {
   const duyet = laDuyet();
   const tu = congNgay(homNay(), duyet ? -7 : -45);
-  let query = sb.from('bao_ca').select('*, bao_ca_gia_cong(sl_ok, sl_ng, phut_may), bao_ca_dung(phut)')
-    .gte('ngay_bao_ca', tu).order('ngay_bao_ca', { ascending: false }).order('id', { ascending: false });
-  if (!duyet) query = query.eq('nhan_vien_id', S.me.id);
-  const ds = await q(query);
+  const ds = await layHet(() => {
+    const x = sb.from('bao_ca').select('*, bao_ca_gia_cong(sl_ok, sl_ng, phut_may), bao_ca_dung(phut)').gte('ngay_bao_ca', tu);
+    return duyet ? x : x.eq('nhan_vien_id', S.me.id);
+  }, { giam: true, sapXep: (a, b) => -theoNgayId(a, b) });
   $('#main').innerHTML = `
     <div class="row sb"><h1>${duyet ? 'Báo ca 7 ngày gần đây' : 'Báo ca của tôi'}</h1>
       <div class="row"><a class="btn" href="#/bao-cao/phieu-thang">In phiếu tháng</a><a class="btn chinh" href="#/bao-ca/moi">${duyet ? '+ Nhập hộ' : '+ Báo ca mới'}</a></div></div>
@@ -89,10 +89,11 @@ function manHinhBaoCaMoi() {
 
 async function taiDongMo(force = false) {
   if (S.dongMo && !force) return S.dongMo;
-  const ds = await q(sb.from('dong_cong_viec')
+  // Tải đủ mọi dòng đang mở (có thể hơn 1.000 dòng), rồi xếp: khẩn cấp trước, phiếu mới trước, theo STT
+  const ds = await layHet(() => sb.from('dong_cong_viec')
     .select('id, stt, ten_san_pham, chi_tiet, sl_giao, trang_thai, phieu_id, phieu_giao_viec!inner(so_phieu, so_lenh_kh, uu_tien, trang_thai, tien_do_hoan_thanh), dong_cv_nguyen_cong(nguyen_cong_id, thu_tu)')
-    .eq('phieu_giao_viec.trang_thai', 'mo').neq('trang_thai', 'dong').order('phieu_id', { ascending: false }).order('stt'));
-  ds.sort((a, b) => (b.phieu_giao_viec.uu_tien === 'khan_cap') - (a.phieu_giao_viec.uu_tien === 'khan_cap'));
+    .eq('phieu_giao_viec.trang_thai', 'mo').neq('trang_thai', 'dong'), { giam: true });
+  ds.sort((a, b) => (b.phieu_giao_viec.uu_tien === 'khan_cap') - (a.phieu_giao_viec.uu_tien === 'khan_cap') || b.phieu_id - a.phieu_id || a.stt - b.stt);
   S.dongMo = ds;
   return ds;
 }

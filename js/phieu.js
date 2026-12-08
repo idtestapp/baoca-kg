@@ -6,9 +6,15 @@
    ===================================================================== */
 async function danhSachPhieu() {
   const loc = sessionStorage.getItem('loc-phieu') || 'mo';
-  let query = sb.from('phieu_giao_viec').select('*, dong_cong_viec(id, sl_giao, trang_thai)').order('id', { ascending: false }).limit(200);
-  if (loc !== 'tat_ca') query = query.eq('trang_thai', loc);
-  const [ds, ngBu] = await Promise.all([q(query), laQD() ? q(sb.rpc('ng_chua_giao_bu')) : Promise.resolve([])]);
+  // Phiếu đang mở: tải đủ. Đã đóng / tất cả: 300 phiếu mới nhất, bấm "Tải thêm" để xem tiếp.
+  S.soPhieuTai = S.soPhieuTai || 300;
+  const chon = 'id, so_phieu, so_lenh_kh, ngay_lap, tien_do_hoan_thanh, uu_tien, trang_thai, ghi_chu, dong_cong_viec(id, sl_giao, trang_thai)';
+  const tai = loc === 'mo' || S.soPhieuTai >= 999
+    ? layHet(() => { const x = sb.from('phieu_giao_viec').select(chon); return loc === 'tat_ca' ? x : x.eq('trang_thai', loc); }, { giam: true })
+    : (() => { let x = sb.from('phieu_giao_viec').select(chon).order('id', { ascending: false }).limit(S.soPhieuTai + 1); if (loc !== 'tat_ca') x = x.eq('trang_thai', loc); return q(x); })();
+  const [ds, ngBu] = await Promise.all([tai, laQD() ? q(sb.rpc('ng_chua_giao_bu')) : Promise.resolve([])]);
+  const conNua = loc !== 'mo' && S.soPhieuTai < 999 && ds.length > S.soPhieuTai;
+  if (conNua) ds.length = S.soPhieuTai;
   ds.sort((a, b) => (b.uu_tien === 'khan_cap') - (a.uu_tien === 'khan_cap') || (a.tien_do_hoan_thanh || '9') .localeCompare(b.tien_do_hoan_thanh || '9'));
   let ngHtml = '';
   if (ngBu.length) {
@@ -25,9 +31,11 @@ async function danhSachPhieu() {
     <div class="tabs" style="margin-top:12px">${[['mo', 'Đang mở'], ['dong', 'Đã đóng'], ['tat_ca', 'Tất cả']].map(([k, t]) => `<a href="javascript:void 0" data-loc="${k}" class="${loc === k ? 'on' : ''}">${t}</a>`).join('')}</div>
     <input type="search" id="tim-phieu" placeholder="Tìm số phiếu, KH lệnh, ghi chú…" style="margin-bottom:10px">
     <div id="ds-phieu"></div>`;
+  let soHien = 150;
   const ve = (l = '') => {
-    l = l.toLowerCase();
-    $('#ds-phieu').innerHTML = ds.filter((p) => !l || `${p.so_phieu} ${p.so_lenh_kh || ''} ${p.ghi_chu || ''}`.toLowerCase().includes(l)).map((p) => {
+    l = boDau(l.trim());
+    const loc2 = ds.filter((p) => !l || boDau(`${p.so_phieu} ${p.so_lenh_kh || ''} ${p.ghi_chu || ''}`).includes(l));
+    $('#ds-phieu').innerHTML = loc2.slice(0, soHien).map((p) => {
       const n = p.dong_cong_viec.length, xong = p.dong_cong_viec.filter((d) => d.trang_thai !== 'dang_lam').length;
       const quaHan = p.trang_thai === 'mo' && p.tien_do_hoan_thanh && p.tien_do_hoan_thanh < hn;
       return `<div class="card click" data-p="${p.id}"><div class="row sb"><b>${esc(p.so_phieu)}${p.so_lenh_kh ? ' · KH ' + esc(p.so_lenh_kh) : ''}</b>
@@ -35,11 +43,16 @@ async function danhSachPhieu() {
         <div class="muted small">Lập ${ngayVN(p.ngay_lap)}${p.tien_do_hoan_thanh ? ` · hạn <span style="${quaHan ? 'color:var(--do);font-weight:700' : ''}">${ngayVN(p.tien_do_hoan_thanh)}${quaHan ? ' (quá hạn)' : ''}</span>` : ''} · ${n} dòng, xong ${xong}</div>
         <div class="prog"><i style="width:${n ? Math.round(xong / n * 100) : 0}%"></i></div>${p.ghi_chu ? `<div class="muted small">${esc(p.ghi_chu)}</div>` : ''}</div>`;
     }).join('') || '<div class="card muted">Không có phiếu.</div>';
+    // Hiện từng đợt cho nhẹ máy; ô tìm vẫn tìm trong toàn bộ phiếu đã tải
+    if (loc2.length > soHien) $('#ds-phieu').insertAdjacentHTML('beforeend', `<div class="row" style="justify-content:center"><button class="btn" id="hien-them-phieu">Hiện thêm (còn ${fmtSo(loc2.length - soHien)} phiếu)</button></div>`);
+    if (conNua) $('#ds-phieu').insertAdjacentHTML('beforeend', `<div class="row" style="justify-content:center"><button class="btn" id="tai-them-phieu">Đang xem ${fmtSo(ds.length)} phiếu mới nhất · Tải thêm 300 phiếu cũ hơn</button></div>`);
+    const h = $('#hien-them-phieu'); if (h) h.onclick = () => { soHien += 150; ve($('#tim-phieu').value); };
+    const t = $('#tai-them-phieu'); if (t) t.onclick = () => { S.soPhieuTai += 300; dieuHuong(); };
   };
   ve();
   $('#tim-phieu').oninput = (e) => ve(e.target.value);
   $('#ds-phieu').onclick = (e) => { const c = e.target.closest('[data-p]'); if (c) location.hash = '#/phieu/' + c.dataset.p; };
-  $$('[data-loc]').forEach((a) => { a.onclick = () => { sessionStorage.setItem('loc-phieu', a.dataset.loc); dieuHuong(); }; });
+  $$('[data-loc]').forEach((a) => { a.onclick = () => { sessionStorage.setItem('loc-phieu', a.dataset.loc); S.soPhieuTai = 300; dieuHuong(); }; });
   $$('[data-bu]').forEach((b) => { b.onclick = () => chay(b, async () => {
     const id = await q(sb.rpc('tao_phieu_bu', { p_dong_id: Number(b.dataset.bu) }));
     S.dongMo = null; toast('Đã tạo phiếu bù'); location.hash = '#/phieu/' + id;

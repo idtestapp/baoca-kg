@@ -64,6 +64,7 @@ document.addEventListener('visibilitychange', () => { if (S.me && document.visib
 window.addEventListener('hashchange', () => { if (S.me && !S.me.phai_doi_mat_khau) dieuHuong(); });
 
 async function dieuHuong() {
+  const luot = S.luot = (S.luot || 0) + 1; // mỗi lần chuyển màn hình một lượt mới; việc của lượt cũ tự dừng
   const h = location.hash || '#/bao-ca';
   const p = h.slice(2).split('/');
   $$('#nav a').forEach((a) => a.classList.toggle('on', h === a.dataset.h || h.startsWith(a.dataset.h + '/')));
@@ -75,6 +76,7 @@ async function dieuHuong() {
     await veManHinh(p);
     themPhuDe(p);
   } catch (e) {
+    if ((e && e.daRoi) || luot !== S.luot) return; // màn hình này đã bị bỏ, lỗi (nếu có) không còn ý nghĩa
     console.error(e);
     $('#main').innerHTML = `<div class="loi">${esc(thongBaoLoi(e))}</div>`;
   }
