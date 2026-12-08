@@ -3,9 +3,11 @@
 
 /* ---- Form thêm / sửa dòng gia công ---- */
 async function moFormGiaCong(b, g, luu) {
-  const dongs = await chay(null, () => taiDongMo());
+  // Dòng công việc: tìm trên máy chủ (hàng chục nghìn dòng đang mở không tải hết về máy)
+  let dongs = await chay(null, () => timDongMo(''));
   if (!dongs) return;
-  let dongChon = g ? (dongs.find((d) => d.id === g.dong_cv_id) || (await taiDong([g.dong_cv_id]))[0]) : null;
+  let tongDong = dongs.tong;
+  let dongChon = g ? ((await timDongMo('', [g.dong_cv_id]))[0] || null) : null;
   let tienDo = [];
   const nhanDong = (d) => `${d.phieu_giao_viec?.uu_tien === 'khan_cap' ? '🔴 ' : ''}${d.chi_tiet} — ${d.ten_san_pham}`;
   moModal(`<h3>${g ? 'Sửa dòng gia công' : 'Thêm dòng gia công'}</h3>
@@ -24,15 +26,25 @@ async function moFormGiaCong(b, g, luu) {
     <div class="o-loi hide" id="gc-loi"></div>
     <p class="muted small">Chưa xong chiếc nào trong ngày thì để OK = 0, NG = 0 và chỉ ghi phút máy (gia công dở).</p>
     <div class="actions"><button class="btn chinh" id="gc-luu">Lưu</button><button class="btn" id="gc-huy">Hủy</button></div>`, (m) => {
-    const veDs = (loc = '') => {
-      // Gõ không dấu, nhiều từ: dòng nào chứa đủ các từ là khớp
-      const tu = boDau(loc).split(/\s+/).filter(Boolean);
-      const khop = dongs.filter((d) => { const t = boDau(`${d.chi_tiet} ${d.ten_san_pham} ${d.phieu_giao_viec.so_phieu} ${d.phieu_giao_viec.so_lenh_kh || ''}`); return tu.every((w) => t.includes(w)); });
-      $('#gc-ds', m).innerHTML = khop
-        .slice(0, 60).map((d) => `<div data-d="${d.id}" class="${dongChon && dongChon.id === d.id ? 'on' : ''}">${esc(nhanDong(d))}
+    const veDs = () => {
+      $('#gc-ds', m).innerHTML = dongs.map((d) => `<div data-d="${d.id}" class="${dongChon && dongChon.id === d.id ? 'on' : ''}">${esc(nhanDong(d))}${d.cua_toi ? ' <span class="badge nhap">vừa làm</span>' : ''}
           <small>${esc(d.phieu_giao_viec.so_phieu)}${d.phieu_giao_viec.so_lenh_kh ? ' · KH ' + esc(d.phieu_giao_viec.so_lenh_kh) : ''} · giao ${d.sl_giao}</small></div>`).join('')
         || '<div class="muted">Không có dòng công việc đang mở phù hợp.</div>';
-      if (khop.length > 60) $('#gc-ds', m).insertAdjacentHTML('beforeend', `<div class="muted small">Còn ${fmtSo(khop.length - 60)} dòng nữa (tổng ${fmtSo(dongs.length)} dòng đang mở) — gõ thêm số phiếu, tên chi tiết để thu hẹp.</div>`);
+      if (tongDong > dongs.length) $('#gc-ds', m).insertAdjacentHTML('beforeend', `<div class="muted small">Đang hiện ${dongs.length}/${fmtSo(tongDong)} dòng phù hợp — gõ thêm số phiếu, KH lệnh, tên chi tiết để thu hẹp.</div>`);
+    };
+    // Gõ đến đâu tìm đến đó (chờ 250 ms sau lần gõ cuối); chỉ hiện kết quả của lần gõ mới nhất
+    let henTim = null, lanTim = 0;
+    const timLai = (chu) => {
+      clearTimeout(henTim);
+      henTim = setTimeout(async () => {
+        const lan = ++lanTim;
+        $('#gc-ds', m).classList.add('dang-tim');
+        try {
+          const kq = await timDongMo(chu);
+          if (lan !== lanTim) return;
+          dongs = kq; tongDong = kq.tong; veDs();
+        } catch (e) { if (!e.daRoi) toast(thongBaoLoi(e), true); } finally { if (lan === lanTim) $('#gc-ds', m).classList.remove('dang-tim'); }
+      }, 250);
     };
     const veNC = async () => {
       if (!dongChon) { $('#gc-nc', m).innerHTML = '<option value="">— Chọn dòng công việc trước —</option>'; return; }
@@ -61,11 +73,11 @@ async function moFormGiaCong(b, g, luu) {
     };
     veDs();
     veNC();
-    $('#gc-tim', m).oninput = (e) => veDs(e.target.value);
+    $('#gc-tim', m).oninput = (e) => timLai(e.target.value);
     $('#gc-ds', m).onclick = (e) => {
       const d = e.target.closest('[data-d]'); if (!d) return;
       dongChon = dongs.find((x) => x.id === Number(d.dataset.d));
-      veDs($('#gc-tim', m).value); veNC();
+      veDs(); veNC();
     };
     $('#gc-nc', m).onchange = hienCon;
     ganTaoNhanh($('#gc-may', m), 'may');

@@ -485,3 +485,6 @@ body.dang-mo-nct { overflow: hidden; }
 .oc.tat { opacity: .6; }
 .oc.loi .oc-o { border-color: var(--do); box-shadow: 0 0 0 3px var(--do-nhat); }
 @media (max-width: 640px) { .oc-ds { max-height: 46vh; } .oc-dong { padding: 11px 10px; font-size: 15.5px; } }
+
+/* Đang tìm trên máy chủ: làm mờ danh sách cũ */
+.dang-tim { opacity: .5; transition: opacity .15s; pointer-events: none; }
