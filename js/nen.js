@@ -42,7 +42,8 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const so = (v) => (v === null || v === undefined || v === '' ? 0 : Number(v));
-const fmtSo = (v) => so(v).toLocaleString('vi-VN');
+const DINH_DANG_SO = new Intl.NumberFormat('vi-VN');
+const fmtSo = (v) => DINH_DANG_SO.format(so(v));
 
 function homNay() {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());

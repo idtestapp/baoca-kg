@@ -5,7 +5,7 @@
    BÁO CÁO
    ===================================================================== */
 const BAO_CAO = [
-  { k: 'phieu-thang', nhom: 'Tháng', t: 'Phiếu báo ca tháng (BM-TL02)', mo: 'In phiếu báo ca theo mẫu BM-TL02 cho từng người hoặc cả nhóm, tổ.', quyen: () => true },
+  { k: 'phieu-thang', nhom: 'Tháng', t: 'Phiếu báo ca tháng (BM-TL02)', mo: 'In phiếu báo ca theo mẫu BM-TL02 cho từng người, cả nhóm, tổ, hoặc lọc theo một máy.', quyen: () => true },
   { k: 'tong-hop-cn', nhom: 'Tháng', t: 'Tổng hợp tháng theo công nhân', mo: 'Mỗi người một dòng: ngày báo ca, giờ công, giờ máy, OK, NG, dừng/chờ. Dùng để tính lương.', quyen: () => laDuyet() },
   { k: 'kiem-tra', nhom: 'Tháng', t: 'Kiểm tra trước chốt kỳ', mo: 'Ngày chưa báo ca, báo ca chưa duyệt, yêu cầu sửa còn chờ trong tháng.', quyen: () => laQD() },
   { k: 'ngay', nhom: 'Hằng ngày', t: 'Báo cáo ngày', mo: 'Ai đã báo, ai chưa báo; OK, NG theo ca; NG và dừng máy trong ngày.', quyen: () => laDuyet() },
@@ -36,12 +36,15 @@ function LBC() {
 }
 function luuLBC() { try { sessionStorage.setItem('loc-bc', JSON.stringify(S.locBC)); } catch (e) { /* bỏ qua */ } }
 
-// Một công nhân: ít dòng, tải một lượt. Cả xí nghiệp: chia theo ngày, tải song song.
-const layKhoang = (bang, cot, tu, den, nv) => (nv
-  ? layHet(() => sb.from(bang).select(cot).gte('ngay_bao_ca', tu).lte('ngay_bao_ca', den).eq('nhan_vien_id', nv), { sapXep: theoNgayId })
-  : layTheoNgay((a, b) => sb.from(bang).select(cot).gte('ngay_bao_ca', a).lte('ngay_bao_ca', b), tu, den));
-const layGC = (tu, den, nv) => layKhoang('v_gia_cong', '*', tu, den, nv);
-const layDung = (tu, den, nv) => layKhoang('v_dung', '*', tu, den, nv);
+// Lọc theo một công nhân hoặc một máy: ít dòng, tải một lượt. Cả xí nghiệp: chia theo ngày, tải song song.
+const layKhoang = (bang, cot, tu, den, nv, may = null) => {
+  const loc = (x) => { if (nv) x = x.eq('nhan_vien_id', nv); if (may) x = x.eq('may_id', may); return x; };
+  return nv || may
+    ? layHet(() => loc(sb.from(bang).select(cot).gte('ngay_bao_ca', tu).lte('ngay_bao_ca', den)), { sapXep: theoNgayId })
+    : layTheoNgay((a, b) => sb.from(bang).select(cot).gte('ngay_bao_ca', a).lte('ngay_bao_ca', b), tu, den);
+};
+const layGC = (tu, den, nv, may) => layKhoang('v_gia_cong', '*', tu, den, nv, may);
+const layDung = (tu, den, nv, may) => layKhoang('v_dung', '*', tu, den, nv, may);
 const layBC = (tu, den) => layKhoang('bao_ca', 'id, nhan_vien_id, ngay_bao_ca, ca_id, gio_cong_phut, trang_thai', tu, den, null);
 async function nhomTaiNgay(ngay) {
   const ds = await q(sb.rpc('nhan_vien_tai_ngay', { p_ngay: ngay }));
@@ -71,28 +74,54 @@ function taiExcel(tenFile, sheets) {
 }
 
 // Bảng có sắp xếp theo cột. cot: [{t, k, n (số), v: row => giá trị, h: row => html}]
-// Bảng dài chỉ vẽ trước BUOC_BANG hàng (vẽ hàng chục nghìn hàng làm trình duyệt đứng vài giây);
-// sắp xếp, tổng, Excel và bản in vẫn tính trên toàn bộ dữ liệu.
-const BUOC_BANG = 500;
+// Bảng dài chỉ vẽ trước BUOC_BANG hàng; sắp xếp, tổng, Excel và bản in vẫn tính trên toàn bộ dữ liệu.
+// Khi hiện nhiều hơn, phần sau được chia thành từng khối 1.000 hàng (mỗi khối một bảng cùng độ rộng cột)
+// với content-visibility: trình duyệt chỉ dàn trang khối đang nhìn thấy, nên hiện hàng chục nghìn hàng vẫn nhanh.
+const BUOC_BANG = 500, KHOI_BANG = 1000;
+const SO_SANH_CHU = new Intl.Collator('vi');
 function veBang(el, cot, dong, { tong = null, rong = 'Không có dữ liệu trong kỳ.', moDong = null } = {}) {
-  let sx = null, giam = true, hien = BUOC_BANG;
+  let sx = null, giam = true, hien = BUOC_BANG, ds = [];
   const gt = (c, r) => (c.v ? c.v(r) : r[c.k]);
+  const nhanCot = cot.map((c) => esc(c.t));
+  const hang = (r, i) => `<tr ${moDong ? `class="dong-bam" data-i="${i}" title="Bấm để xem chi tiết"` : ''}>${cot.map((c, j) => `<td class="${c.n ? 'n' : ''}${j === 0 ? ' cot-dau' : ''}" data-nhan="${nhanCot[j]}">${c.h ? c.h(r) : esc(c.n ? fmtSo(gt(c, r)) : gt(c, r))}</td>`).join('')}</tr>`;
+  const hangTong = () => (tong && ds.length ? `<tr class="dong-tong">${cot.map((c, i) => `<td class="${c.n ? 'n' : ''}${i === 0 ? ' cot-dau' : ''}" data-nhan="${nhanCot[i]}">${i === 0 ? 'Tổng' : tong[c.k] !== undefined ? tong[c.k] : ''}</td>`).join('')}</tr>` : '');
   const ve = () => {
-    const ds = [...dong];
+    ds = [...dong];
     if (sx !== null) {
       const c = cot[sx];
-      ds.sort((a, b) => { const x = gt(c, a), y = gt(c, b); const r = c.n ? so(x) - so(y) : String(x ?? '').localeCompare(String(y ?? ''), 'vi'); return giam ? -r : r; });
+      ds.sort((a, b) => { const x = gt(c, a), y = gt(c, b); const r = c.n ? so(x) - so(y) : SO_SANH_CHU.compare(String(x ?? ''), String(y ?? '')); return giam ? -r : r; });
     }
-    el.innerHTML = `<div class="scroll"><table class="t bang-bc"><tr>${cot.map((c, i) => `<th class="${c.n ? 'n' : ''}" data-sx="${i}" title="Bấm để sắp xếp">${c.t}${sx === i ? (giam ? ' ↓' : ' ↑') : ''}</th>`).join('')}</tr>
-      ${ds.slice(0, hien).map((r, i) => `<tr ${moDong ? `class="dong-bam" data-i="${i}" title="Bấm để xem chi tiết"` : ''}>${cot.map((c, j) => `<td class="${c.n ? 'n' : ''}${j === 0 ? ' cot-dau' : ''}" data-nhan="${esc(c.t)}">${c.h ? c.h(r) : esc(c.n ? fmtSo(gt(c, r)) : gt(c, r))}</td>`).join('')}</tr>`).join('') || `<tr class="dong-rong"><td colspan="${cot.length}" class="muted">${rong}</td></tr>`}
-      ${tong && ds.length ? `<tr class="dong-tong">${cot.map((c, i) => `<td class="${c.n ? 'n' : ''}${i === 0 ? ' cot-dau' : ''}" data-nhan="${esc(c.t)}">${i === 0 ? 'Tổng' : tong[c.k] !== undefined ? tong[c.k] : ''}</td>`).join('')}</tr>` : ''}</table></div>
-      ${ds.length > hien ? `<div class="row bang-them"><span class="muted small">Đang hiện ${fmtSo(hien)}/${fmtSo(ds.length)} hàng</span>
-        <button class="btn nho" data-them="${hien + BUOC_BANG * 4}">Hiện thêm ${fmtSo(Math.min(BUOC_BANG * 4, ds.length - hien))} hàng</button>
+    const n = Math.min(hien, ds.length), dau = Math.min(n, BUOC_BANG);
+    el.innerHTML = `<div class="scroll"><table class="t bang-bc${n > dau ? ' noi-tiep' : ''}"><tr>${cot.map((c, i) => `<th class="${c.n ? 'n' : ''}" data-sx="${i}" title="Bấm để sắp xếp">${c.t}${sx === i ? (giam ? ' ↓' : ' ↑') : ''}</th>`).join('')}</tr>
+      ${ds.slice(0, dau).map(hang).join('') || `<tr class="dong-rong"><td colspan="${cot.length}" class="muted">${rong}</td></tr>`}
+      ${n > dau ? '' : hangTong()}</table>${n > dau ? '<div class="khoi-sau"></div>' : ''}</div>
+      ${ds.length > n ? `<div class="row bang-them"><span class="muted small">Đang hiện ${fmtSo(n)}/${fmtSo(ds.length)} hàng</span>
+        <button class="btn nho" data-them="${n + BUOC_BANG * 4}">Hiện thêm ${fmtSo(Math.min(BUOC_BANG * 4, ds.length - n))} hàng</button>
         <button class="btn nho" data-them="${ds.length}">Hiện hết</button></div>` : ''}`;
+    if (n > dau) {
+      // Cố định độ rộng cột theo bảng đầu để các khối sau thẳng hàng (màn hình hẹp hiện dạng thẻ thì không cần)
+      const bang = $('table', el);
+      let kieu = '', cg = '';
+      if (!matchMedia('(max-width: 640px)').matches) {
+        const w = [...bang.rows[0].cells].map((o) => o.getBoundingClientRect().width);
+        cg = `<colgroup>${w.map((x) => `<col style="width:${x}px">`).join('')}</colgroup>`;
+        kieu = `table-layout:fixed;width:${bang.getBoundingClientRect().width}px`;
+        bang.insertAdjacentHTML('afterbegin', cg); bang.style.cssText = kieu;
+      }
+      const cao = Math.max(20, (bang.getBoundingClientRect().height - bang.rows[0].getBoundingClientRect().height) / dau);
+      const khoi = [];
+      for (let i = dau; i < n; i += KHOI_BANG) {
+        const j = Math.min(n, i + KHOI_BANG);
+        khoi.push(`<div class="khoi-bang" style="contain-intrinsic-size:auto ${Math.round(cao * (j - i))}px"><table class="t bang-bc${j < n ? ' noi-tiep' : ''}" style="${kieu}">${cg}
+          ${ds.slice(i, j).map((r, k) => hang(r, i + k)).join('')}${j < n ? '' : hangTong()}</table></div>`);
+      }
+      $('.khoi-sau', el).innerHTML = khoi.join('');
+    }
     $$('[data-them]', el).forEach((b) => { b.onclick = () => { hien = Number(b.dataset.them); ve(); }; });
     $$('[data-sx]', el).forEach((th) => { th.onclick = () => { const i = Number(th.dataset.sx); if (sx === i) giam = !giam; else { sx = i; giam = !!cot[i].n; } ve(); }; });
-    if (moDong) $$('tr[data-i]', el).forEach((tr) => { tr.onclick = (e) => { if (!e.target.closest('a')) moDong(ds[Number(tr.dataset.i)]); }; });
   };
+  // Một bộ bắt sự kiện cho cả bảng thay vì gắn vào từng hàng
+  if (moDong) el.onclick = (e) => { const tr = e.target.closest('tr[data-i]'); if (tr && el.contains(tr) && !e.target.closest('a')) moDong(ds[Number(tr.dataset.i)]); };
   ve();
 }
 const rowsExcel = (cot, dong) => [cot.map((c) => c.t), ...dong.map((r) => cot.map((c) => { const v = c.x ? c.x(r) : c.v ? c.v(r) : r[c.k]; return v === undefined ? '' : v; }))];
@@ -207,15 +236,21 @@ async function bcPhieuThang() {
   const duyet = laDuyet();
   const chonNV = duyet ? `<label class="f"><span>Công nhân</span><select id="l-nv" class="tim"><option value="">Tất cả (theo nhóm, tổ đang chọn)</option>
       ${S.dm.nv.filter((n) => n.vai_tro.includes('cong_nhan')).map((n) => `<option value="${n.id}" ${n.id === L.nv ? 'selected' : ''}>${esc(n.ma_nv)} · ${esc(n.ho_ten)}</option>`).join('')}</select></label>` : '';
-  veBoLoc('thang', nap, { nhomTo: duyet, them: chonNV, ganThem: (doi) => { if ($('#l-nv')) $('#l-nv').onchange = () => { L.nv = $('#l-nv').value; doi(); }; } });
+  const chonMay = `<label class="f"><span>Máy</span><select id="l-may" class="tim"><option value="">Tất cả máy</option>
+      ${S.dm.may.map((m) => `<option value="${m.id}" ${String(m.id) === String(L.may || '') ? 'selected' : ''}>${esc(m.ma_may)} · ${esc(m.ten_may)}</option>`).join('')}</select></label>`;
+  veBoLoc('thang', nap, { nhomTo: duyet, them: chonNV + chonMay, ganThem: (doi) => {
+    if ($('#l-nv')) $('#l-nv').onchange = () => { L.nv = $('#l-nv').value; doi(); };
+    $('#l-may').onchange = () => { L.may = $('#l-may').value; doi(); };
+  } });
   async function nap() {
     $('#bc-nd').innerHTML = '<div class="loading">Đang tải…</div>';
     const tu = L.thang + '-01', den = cuoiThang(L.thang);
     const nv = duyet ? L.nv || null : S.me.id;
-    const [gc, dung, mapNV] = await Promise.all([layGC(tu, den, nv), layDung(tu, den, nv), nhomTaiNgay(den)]);
+    const may = L.may ? Number(L.may) : null;
+    const [gc, dung, mapNV] = await Promise.all([layGC(tu, den, nv, may), layDung(tu, den, nv, may), nhomTaiNgay(den)]);
     const ids = [...new Set([...gc, ...dung].map((x) => x.nhan_vien_id))].filter((id) => nv || hopNhomTo(id, mapNV));
     const nguoi = ids.map((id) => S.dm.nv.find((n) => n.id === id) || { id, ma_nv: '', ho_ten: '' }).sort((a, b) => a.ma_nv.localeCompare(b.ma_nv));
-    if (!nguoi.length) { $('#bc-nd').innerHTML = '<div class="card muted">Không có báo ca nào trong tháng này.</div>'; S.xuatExcel = null; return; }
+    if (!nguoi.length) { $('#bc-nd').innerHTML = `<div class="card muted">Không có báo ca nào${may ? ' trên máy ' + esc(maMay(may)) : ''} trong tháng này.</div>`; S.xuatExcel = null; return; }
     const [y, m] = L.thang.split('-');
     const theoNV = (ds) => { const m = new Map(); for (const x of ds) { if (!m.has(x.nhan_vien_id)) m.set(x.nhan_vien_id, []); m.get(x.nhan_vien_id).push(x); } return m; };
     const gcNV = theoNV(gc), dungNV = theoNV(dung), daCo = new Map();
@@ -269,8 +304,8 @@ async function bcPhieuThang() {
       <p class="muted small">Bấm vào một dòng để xem báo ca ngày đó. Bấm "Xem mẫu in" để xem phiếu theo mẫu BM-TL02${duyet ? ' (mỗi người một trang A4 ngang)' : ''}, hoặc "In" để in luôn.</p>
       <div id="bc-bang"></div>`;
     veBang($('#bc-bang'), cot, tatCa, { moDong: (r) => { location.hash = '#/bao-ca/' + r.bc; } });
-    S.inPhieu = (inLuon) => moVungIn(nguoi.map(trang).join(''), `Phiếu báo ca tháng ${m}/${y} · ${nguoi.length} phiếu`, inLuon);
-    S.xuatExcel = () => taiExcel(`Phieu_bao_ca_${L.thang}.xlsx`, nguoi.map((n) => {
+    S.inPhieu = (inLuon) => moVungIn(nguoi.map(trang).join(''), `Phiếu báo ca tháng ${m}/${y}${may ? ' · máy ' + maMay(may) : ''} · ${nguoi.length} phiếu`, inLuon);
+    S.xuatExcel = () => taiExcel(`Phieu_bao_ca_${L.thang}${may ? '_' + maMay(may).replace(/[^\w-]+/g, '_') : ''}.xlsx`, nguoi.map((n) => {
       const x = mapNV[n.id] || {};
       return { ten: n.ma_nv || n.ho_ten, cols: [7, 28, 34, 10, 6, 11, 14, 9, 6, 6, 10, 28],
         rows: [['PHIẾU BÁO CA', '', '', `THÁNG ${m} NĂM ${y}`, '', '', '', '', '', '', '', 'BM-TL02'],
