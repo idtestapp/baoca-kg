@@ -25,6 +25,7 @@ async function danhSachBaoCa() {
       <div class="row"><a class="btn" href="#/bao-cao/phieu-thang">In phiếu tháng</a><a class="btn chinh" href="#/bao-ca/moi">${duyet ? '+ Nhập hộ' : '+ Báo ca mới'}</a></div></div>
     ${duyet ? `<div class="row" style="margin-bottom:10px"><input type="search" id="loc-bc" class="grow" placeholder="Lọc theo tên, mã NV, trạng thái…"></div>` : ''}
     <div id="ds-bc">${ds.length ? '' : '<div class="card muted">Chưa có báo ca nào.</div>'}</div>`;
+  const coNhapDo = new Set(Object.values(nhapDoDoc()).map((v) => v.baoCa));
   const ve = (loc = '') => {
     // Tìm không cần dấu, nhiều từ (vd "nguyen an cho")
     const tu = boDau(loc).split(' ').filter(Boolean);
@@ -32,7 +33,7 @@ async function danhSachBaoCa() {
       .map((b) => {
         const t = tongBaoCa(b);
         return `<div class="card click" data-id="${b.id}">
-          <div class="row sb"><b>${ngayVN(b.ngay_bao_ca)} · ${esc(tenCa(b.ca_id))}</b>${badge(b.trang_thai)}</div>
+          <div class="row sb"><b>${ngayVN(b.ngay_bao_ca)} · ${esc(tenCa(b.ca_id))}</b><span>${coNhapDo.has(b.id) ? '<span class="badge nhap-do">Có phần nhập dở</span> ' : ''}${badge(b.trang_thai)}</span></div>
           ${duyet ? `<div>${esc(tenNV(b.nhan_vien_id))} <span class="muted">${esc(maNV(b.nhan_vien_id))}</span></div>` : ''}
           <div class="muted">${t.dong} dòng · OK ${fmtSo(t.ok)} · NG ${fmtSo(t.ng)} · ${fmtSo(t.phut)} phút máy / ${fmtSo(b.gio_cong_phut)} phút công
           ${b.nguoi_nhap_ho ? ' · nhập hộ' : ''}</div>
@@ -141,6 +142,7 @@ async function manHinhBaoCa(idStr) {
 
   $('#main').innerHTML = `
     <div class="row sb"><h1>Báo ca ${ngayVN(b.ngay_bao_ca)}</h1>${badge(b.trang_thai)}</div>
+    <div id="nhap-do"></div>
     <div class="card"><dl class="kv">
       <dt>Công nhân</dt><dd>${esc(tenNV(b.nhan_vien_id))} (${esc(maNV(b.nhan_vien_id))})</dd>
       <dt>Ca</dt><dd>${esc(tenCa(b.ca_id))}${ca ? ` (${ca.gio_bat_dau.slice(0, 5)}–${ca.gio_ket_thuc.slice(0, 5)})` : ''}</dd>
@@ -168,9 +170,11 @@ async function manHinhBaoCa(idStr) {
   const nut = $('#nut-bc');
   const them = (html, fn) => { const el = document.createElement('span'); el.innerHTML = html; const btn = el.firstElementChild; btn.onclick = () => fn(btn); nut.appendChild(btn); };
   if (suaDuoc) {
-    them('<button class="btn chinh">Gửi duyệt</button>', (btn) => chay(btn, async () => {
-      await q(sb.rpc('gui_duyet', { p_id: id })); toast('Đã gửi duyệt'); dieuHuong();
-    }));
+    them('<button class="btn chinh">Gửi duyệt</button>', async (btn) => {
+      const conDo = nhapDoCuaBaoCa(id).filter((x) => x.loai !== 'sua');
+      if (conDo.length && !(await hoi('Còn phần nhập dở chưa lưu', `Báo ca này còn ${conDo.length} phần nhập dở chưa lưu (${esc(conDo.map((x) => x.moTa).join(", "))}). Gửi duyệt thì phần đó bị bỏ. Vẫn gửi?`, 'Vẫn gửi duyệt'))) return;
+      await chay(btn, async () => { await q(sb.rpc('gui_duyet', { p_id: id })); conDo.forEach((x) => nhapDoXoa(x.khoa)); toast('Đã gửi duyệt'); dieuHuong(); });
+    });
     if (b.trang_thai === 'nhap') them('<button class="btn do">Xóa báo ca</button>', async (btn) => {
       if (!(await hoi('Xóa báo ca', 'Xóa báo ca nháp này và mọi dòng trong đó?', 'Xóa', true))) return;
       await chay(btn, async () => { await q(sb.from('bao_ca').delete().eq('id', id)); toast('Đã xóa'); location.hash = '#/bao-ca'; });
@@ -199,8 +203,8 @@ async function manHinhBaoCa(idStr) {
       await chay(btn, async () => { await q(sb.rpc('huy_duyet', { p_id: id, p_ly_do: ld })); toast('Đã hủy duyệt'); dieuHuong(); });
     });
   }
-  if (suaDuoc) {
-    $('#them-gc').onclick = () => moFormGiaCong(b, null, async (v) => {
+  const luuSua = (g) => async (v) => { await q(sb.from('bao_ca_gia_cong').update(v).eq('id', g.id)); return true; };
+  const luuThem = async (v) => {
       const { error } = await sb.from('bao_ca_gia_cong').insert({ bao_ca_id: id, ...v });
       if (error && error.code === '23505') {
         const cu = b.bao_ca_gia_cong.find((g) => g.dong_cv_id === v.dong_cv_id && g.nguyen_cong_id === v.nguyen_cong_id && g.may_id === v.may_id);
@@ -216,14 +220,16 @@ async function manHinhBaoCa(idStr) {
       }
       if (error) throw error;
       return true;
-    });
+  };
+  if (suaDuoc) {
+    $('#them-gc').onclick = () => moFormGiaCong(b, null, luuThem);
     $('#them-dung').onclick = () => moFormDung(b);
     $('#sua-dau').onclick = () => moSuaDau(b);
     $('#main').onclick = async (e) => {
       const s = e.target.closest('[data-sua-gc]'), x = e.target.closest('[data-xoa-gc]'), xd = e.target.closest('[data-xoa-dung]');
       if (s) {
         const g = b.bao_ca_gia_cong.find((z) => z.id === Number(s.dataset.suaGc));
-        moFormGiaCong(b, g, async (v) => { await q(sb.from('bao_ca_gia_cong').update(v).eq('id', g.id)); return true; });
+        moFormGiaCong(b, g, luuSua(g));
       }
       if (x && await hoi('Xóa dòng', 'Xóa dòng gia công này?', 'Xóa', true)) {
         await chay(x, async () => { await q(sb.from('bao_ca_gia_cong').delete().eq('id', Number(x.dataset.xoaGc))); dieuHuong(); });
@@ -235,6 +241,27 @@ async function manHinhBaoCa(idStr) {
   }
   $$('[data-ycok]').forEach((el) => { el.onclick = () => xuLyYeuCau(Number(el.dataset.ycok), true, el); });
   $$('[data-yctc]').forEach((el) => { el.onclick = () => xuLyYeuCau(Number(el.dataset.yctc), false, el); });
+
+  // Phần nhập dở chưa lưu của báo ca này (trên máy này): mở lại hộp đang nhập dở; báo ca đã đổi trạng thái thì bỏ
+  const moLai = (x) => {
+    if (x.loai === 'gc' && suaDuoc && !x.gId) return () => moFormGiaCong(b, null, luuThem);
+    if (x.loai === 'gc' && suaDuoc) { const g = b.bao_ca_gia_cong.find((z) => z.id === x.gId); return g ? () => moFormGiaCong(b, g, luuSua(g)) : null; }
+    if (x.loai === 'dung' && suaDuoc) return () => moFormDung(b);
+    if (x.loai === 'sua' && x.cheDo === 'truc_tiep' && (duyetDuoc || (b.trang_thai === 'da_duyet' && laQT()))) return () => moSuaSoLieu(b, dongMap, 'truc_tiep');
+    if (x.loai === 'sua' && x.cheDo === 'yeu_cau' && b.trang_thai === 'da_duyet' && b.nhan_vien_id === S.me.id && !ycCho) return () => moSuaSoLieu(b, dongMap, 'yeu_cau');
+    return null;
+  };
+  const veNhapDo = () => {
+    const ds = nhapDoCuaBaoCa(id).filter((x) => { if (moLai(x)) return true; nhapDoXoa(x.khoa); return false; });
+    $('#nhap-do').innerHTML = ds.map((x) => `<div class="tin row sb nhap-do-bao"><span>Phần nhập dở chưa lưu: <b>${esc(x.moTa)}</b> · lúc ${gioVN(x.luc)}</span>
+      <span class="row"><button class="btn nho chinh" data-mo-nd="${esc(x.khoa)}">Mở lại</button><button class="btn nho" data-bo-nd="${esc(x.khoa)}">Bỏ</button></span></div>`).join('');
+    $$('[data-mo-nd]').forEach((el) => { const x = ds.find((z) => z.khoa === el.dataset.moNd); el.onclick = () => moLai(x)(); });
+    $$('[data-bo-nd]').forEach((el) => { el.onclick = async () => {
+      if (!(await hoi('Bỏ phần nhập dở', 'Xóa phần đang nhập dở chưa lưu này khỏi máy?', 'Bỏ', true))) return;
+      nhapDoXoa(el.dataset.boNd); veNhapDo();
+    }; });
+  };
+  veNhapDo();
 }
 
 function moSuaDau(b) {

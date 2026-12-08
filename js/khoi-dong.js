@@ -10,7 +10,7 @@ function manHinhTaiKhoan() {
     <div class="actions"><button class="btn" id="tk-mk">Đổi mật khẩu</button><button class="btn do" id="tk-out">Đăng xuất</button></div></div>
     <p class="muted small">Cài app lên màn hình điện thoại: mở trang này bằng Chrome (Android) hoặc Safari (iPhone), chọn "Thêm vào màn hình chính".</p>`;
   $('#tk-mk').onclick = () => manHinhDoiMatKhau(false);
-  $('#tk-out').onclick = async () => { await sb.auth.signOut(); location.hash = ''; manHinhDangNhap(); };
+  $('#tk-out').onclick = () => dangXuat();
 }
 
 // Tự nạp bản mới khi app vừa được cập nhật (trình duyệt hay giữ bản cũ trong bộ nhớ đệm)

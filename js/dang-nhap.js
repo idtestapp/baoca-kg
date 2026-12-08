@@ -5,9 +5,32 @@
 let hetGioTimer = null;
 function datLaiHetGio() {
   clearTimeout(hetGioTimer);
-  hetGioTimer = setTimeout(async () => {
-    if (S.me) { await sb.auth.signOut(); toast('Đã tự đăng xuất do lâu không thao tác'); location.hash = ''; khoiDong(); }
-  }, CAU_HINH.phutTuDangXuat * 60 * 1000);
+  hetGioTimer = setTimeout(tuDangXuat, CAU_HINH.phutTuDangXuat * 60 * 1000);
+}
+// Tự đăng xuất khi lâu không thao tác: phần nhập dở vẫn giữ trên máy; đăng nhập lại đúng người thì quay về màn hình đang làm
+async function tuDangXuat() {
+  if (!S.me) return;
+  const coNhapDo = Object.keys(nhapDoDoc()).length > 0;
+  try { sessionStorage.setItem('ve-lai', JSON.stringify({ uid: S.me.id, hash: location.hash })); } catch (e) { /* bỏ qua */ }
+  await sb.auth.signOut();
+  toast(coNhapDo ? 'Đã tự đăng xuất do lâu không thao tác. Phần đang nhập dở vẫn được giữ, đăng nhập lại để làm tiếp.' : 'Đã tự đăng xuất do lâu không thao tác');
+  location.hash = ''; khoiDong();
+}
+// Bấm Đăng xuất: còn phần nhập dở thì hỏi trước, đồng ý thì xóa (máy dùng chung không để lại số liệu của mình)
+async function dangXuat() {
+  const n = Object.keys(nhapDoDoc()).length;
+  if (n && !(await hoi('Còn phần nhập dở chưa lưu', `Bạn còn ${n} phần nhập dở chưa lưu trên máy này. Đăng xuất sẽ xóa phần đó.`, 'Vẫn đăng xuất', true))) return;
+  if (n) nhapDoLuu({});
+  try { sessionStorage.removeItem('ve-lai'); } catch (e) { /* bỏ qua */ }
+  await sb.auth.signOut(); location.hash = ''; manHinhDangNhap();
+}
+// Sau khi đăng nhập: nếu vừa bị tự đăng xuất và đúng người đó đăng nhập lại thì về lại màn hình cũ
+function veLaiManHinhCu() {
+  try {
+    const v = JSON.parse(sessionStorage.getItem('ve-lai') || 'null');
+    sessionStorage.removeItem('ve-lai');
+    if (v && v.uid === S.me.id && v.hash && v.hash.startsWith('#/')) history.replaceState(null, '', v.hash);
+  } catch (e) { /* bỏ qua */ }
 }
 ['click', 'keydown', 'touchstart'].forEach((ev) => document.addEventListener(ev, datLaiHetGio, { passive: true }));
 
@@ -67,6 +90,7 @@ async function khoiDong() {
     document.body.classList.remove('dang-xuat');
     datLaiHetGio();
     if (me.phai_doi_mat_khau) return manHinhDoiMatKhau(true);
+    veLaiManHinhCu();
     veNav();
     dieuHuong();
   } catch (e) {
@@ -135,5 +159,5 @@ function veNguoiDung(me) {
   $('#who').innerHTML = `<span class="avatar">${esc(chu)}</span><div class="ten"><b>${esc(me.ho_ten)}</b><small>${esc(me.ma_nv)} · ${esc(vai)}</small></div>
     <button id="who-out" title="Đăng xuất">Đăng xuất</button>`;
   $('#who-m').innerHTML = `<b>${esc(me.ho_ten)}</b>${esc(me.ma_nv)} · ${esc(vai)}`;
-  $('#who-out').onclick = async () => { await sb.auth.signOut(); location.hash = ''; manHinhDangNhap(); };
+  $('#who-out').onclick = () => dangXuat();
 }

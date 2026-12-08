@@ -546,3 +546,8 @@ table.bang-sua .nhan-xoa { display: none; }
 }
 table.bang-sua .o-chon { margin: 0; }
 table.bang-sua th.n { text-align: center; }
+
+/* Phần nhập dở giữ trên máy */
+.badge.nhap-do { background: var(--vang-nhat); color: var(--vang); }
+.nhap-do-bao, .nhap-do-tin { gap: 8px; flex-wrap: wrap; }
+.nhap-do-tin { margin: 0 0 12px; }

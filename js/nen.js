@@ -253,6 +253,46 @@ window.addEventListener('error', (ev) => {
 }, true);
 window.addEventListener('unhandledrejection', (e) => { if (!(e.reason && e.reason.daRoi)) ghiLoi('promise', e.reason || { message: 'Promise bị từ chối không rõ lý do' }); });
 
+/* ---------- Nhập dở: giữ trên máy phần đang gõ trong các hộp nhập ----------
+   Lỡ đóng hộp, mất mạng lúc bấm Lưu, hay bị tự đăng xuất giữa chừng thì không mất phần đang gõ: mở lại sẽ điền sẵn.
+   Lưu trong trình duyệt của máy này, tách riêng từng tài khoản (máy dùng chung không thấy của nhau), tự bỏ sau 3 ngày.
+   Lưu lên máy chủ thành công, bấm Hủy hoặc bấm Đăng xuất thì xóa. */
+const NHAP_DO_GIU = 3 * 864e5;
+const nhapDoKhoa = () => (S.me ? 'nhap-do:' + S.me.id : null);
+function nhapDoLuu(o) {
+  const k = nhapDoKhoa(); if (!k) return;
+  try { if (Object.keys(o).length) localStorage.setItem(k, JSON.stringify(o)); else localStorage.removeItem(k); } catch (e) { /* bộ nhớ trình duyệt bị chặn: bỏ qua */ }
+}
+function nhapDoDoc() {
+  const k = nhapDoKhoa(); if (!k) return {};
+  try {
+    const o = JSON.parse(localStorage.getItem(k) || '{}') || {};
+    let doi = false;
+    for (const [x, v] of Object.entries(o)) if (!v || !(Date.now() - v.luc < NHAP_DO_GIU)) { delete o[x]; doi = true; }
+    if (doi) nhapDoLuu(o);
+    return o;
+  } catch (e) { return {}; }
+}
+const nhapDoLay = (khoa) => nhapDoDoc()[khoa] || null;
+function nhapDoXoa(khoa) { const o = nhapDoDoc(); if (khoa in o) { delete o[khoa]; nhapDoLuu(o); } }
+const nhapDoCuaBaoCa = (id) => Object.entries(nhapDoDoc()).filter(([, v]) => v.baoCa === id).map(([khoa, v]) => ({ khoa, ...v }));
+/* Gắn tự lưu vào hộp m: mỗi lần gõ/chọn (chờ 300 ms) ghi lại layDuLieu(). Chưa gõ gì thì không tạo nhập dở. */
+function ganNhapDo(m, khoa, thongTin, layDuLieu) {
+  let hen = null;
+  const ghi = () => {
+    clearTimeout(hen); hen = null;
+    if (!S.me || !m.isConnected) return;
+    try { const o = nhapDoDoc(); o[khoa] = { ...thongTin, luc: Date.now(), duLieu: layDuLieu() }; nhapDoLuu(o); } catch (e) { /* bỏ qua */ }
+  };
+  const henGhi = () => { clearTimeout(hen); hen = setTimeout(ghi, 300); };
+  m.addEventListener('input', henGhi);
+  m.addEventListener('change', henGhi);
+  return { henGhi, xoa: () => { clearTimeout(hen); hen = null; nhapDoXoa(khoa); } };
+}
+// Dòng báo trong hộp khi vừa điền lại phần nhập dở
+const tinNhapDo = (nd) => (nd ? `<div class="tin row sb nhap-do-tin"><span>Đã điền lại phần nhập dở lúc ${gioVN(nd.luc)} (chưa lưu).</span>
+  <button type="button" class="btn nho" data-bo-nhap-do>Bỏ, nhập lại từ đầu</button></div>` : '');
+
 const coVai = (v) => !!S.me && S.me.vai_tro.includes(v);
 const laQT = () => coVai('quan_tri');
 const laQD = () => coVai('quan_doc') || laQT();
