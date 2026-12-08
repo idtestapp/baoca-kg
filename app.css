@@ -258,6 +258,8 @@ body.dang-xuat #sidebar, body.dang-xuat #nav { display: none; }
 .vn-so b { color: var(--chu); }
 .vn-con b { color: var(--do); }
 .vn-du { color: var(--nhan-chu); font-weight: 600; }
+.nut-bao-viec { margin-top: 8px; }
+.chon-bc { display: flex; flex-direction: column; gap: 8px; margin: 12px 0 4px; }
 
 /* Màn Duyệt: tìm, lọc, gộp nhóm */
 .khop-tim { color: var(--nhan-chu); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

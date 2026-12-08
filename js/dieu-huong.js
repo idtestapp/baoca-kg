@@ -81,7 +81,8 @@ async function dieuHuong() {
   const h = location.hash || '#/bao-ca';
   const p = h.slice(2).split('/');
   $$('#nav a').forEach((a) => a.classList.toggle('on', h === a.dataset.h || h.startsWith(a.dataset.h + '/')));
-  $('#main').dataset.man = p[0] + (p[1] ? '/' + p[1] : ''); // để CSS chọn bề rộng theo màn hình (app.css: màn hình rộng)
+  $('#main').dataset.man = p[0] + (p[1] ? '/' + p[1] : '');
+  if (p[0] !== 'bao-ca' && p[0] !== 'viec' && typeof xoaViecChoBao === 'function') xoaViecChoBao(); // rời khỏi luồng "Báo ca việc này" thì bỏ việc đang chờ // để CSS chọn bề rộng theo màn hình (app.css: màn hình rộng)
   $('#main').innerHTML = '<div class="loading">Đang tải…</div>';
   $('#main').onclick = null;
   dongModal();

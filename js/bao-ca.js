@@ -65,10 +65,14 @@ function manHinhBaoCaMoi() {
         <label class="f"><span>Giờ công (phút)</span><input type="number" id="bc-gc" min="1" step="1" value="${phutCa(caGoiY)}" required></label>
       </div>
       ${duyet ? '' : `<p class="muted">Được báo lùi tối đa ${lui} ngày. Ca đêm qua 0 giờ thì chọn ngày bắt đầu ca.</p>`}
+      ${layViecChoBao() ? `<div class="tin small">Tạo báo ca xong, app mở sẵn dòng gia công cho việc <b>${esc(layViecChoBao().ten)}</b>.</div>` : ''}
       <div class="actions"><button class="btn chinh" type="submit">Tạo báo ca</button><a class="btn" href="#/bao-ca">Quay lại</a></div>
     </form></div>`;
+  $('#f-bc a.btn').addEventListener('click', xoaViecChoBao);
   $('#bc-ca').onchange = (e) => { $('#bc-gc').value = phutCa(S.dm.ca.find((c) => c.id === Number(e.target.value))); };
   ganTaoNhanh($('#bc-ca'), 'ca');
+  // Người vừa có vai trò duyệt vừa là công nhân, đến từ Việc được giao: chọn sẵn chính mình
+  if (duyet && layViecChoBao() && $('#bc-nv').querySelector(`option[value="${S.me.id}"]`)) { $('#bc-nv').value = S.me.id; $('#bc-nv').dispatchEvent(new Event('change')); }
   $('#f-bc').onsubmit = async (e) => {
     e.preventDefault();
     const nvId = duyet ? $('#bc-nv').value : S.me.id;
@@ -267,7 +271,16 @@ async function manHinhBaoCa(idStr) {
     }; });
   };
   veNhapDo();
+  // Đến từ nút "Báo ca việc này" ở màn Việc được giao: mở sẵn hộp thêm dòng với đúng việc đó
+  const viec = layViecChoBao();
+  if (viec && suaDuoc && b.nhan_vien_id === S.me.id) { xoaViecChoBao(); moFormGiaCong(b, null, luuThem, viec); }
 }
+
+/* Việc chờ báo ca (sessionStorage 'viec-cho-bao'): {dong, nc, ten, luc}; hết hạn sau 10 phút; rời khỏi màn báo ca thì bỏ (dieuHuong) */
+function layViecChoBao() {
+  try { const v = JSON.parse(sessionStorage.getItem('viec-cho-bao') || 'null'); return v && Date.now() - v.luc < 10 * 60e3 ? v : null; } catch (e) { return null; }
+}
+function xoaViecChoBao() { try { sessionStorage.removeItem('viec-cho-bao'); } catch (e) { /* bỏ qua */ } }
 
 function moSuaDau(b) {
   moModal(`<h3>Sửa ngày, ca, giờ công</h3>

@@ -2,7 +2,8 @@
 'use strict';
 
 /* ---- Form thêm / sửa dòng gia công ---- */
-async function moFormGiaCong(b, g, luu) {
+// chonSan = {dong, nc}: mở sẵn dòng công việc và nguyên công (từ màn Việc được giao)
+async function moFormGiaCong(b, g, luu, chonSan = null) {
   // Dòng công việc: tìm trên máy chủ (hàng chục nghìn dòng đang mở không tải hết về máy)
   const nvBC = b.nhan_vien_id;
   let dongs = await chay(null, () => timDongMo('', null, nvBC));
@@ -13,7 +14,8 @@ async function moFormGiaCong(b, g, luu) {
   const nd = nhapDoLay(khoaND), d0 = nd ? nd.duLieu || {} : null;
   const gt = (k, mac) => (d0 && d0[k] !== undefined && d0[k] !== null ? d0[k] : mac);
   let dongChon = g ? ((await timDongMo('', [g.dong_cv_id], nvBC))[0] || null)
-    : (d0 && d0.dong ? ((await chay(null, () => timDongMo('', [d0.dong], nvBC))) || [])[0] || null : null);
+    : (d0 && d0.dong ? ((await chay(null, () => timDongMo('', [d0.dong], nvBC))) || [])[0] || null
+      : chonSan ? ((await chay(null, () => timDongMo('', [chonSan.dong], nvBC))) || [])[0] || null : null);
   const tenBC = b.nhan_vien_id === S.me.id ? 'bạn' : tenNV(b.nhan_vien_id);
   let tienDo = [];
   const nhanDong = (d) => `${d.phieu_giao_viec?.uu_tien === 'khan_cap' ? '🔴 ' : ''}${d.chi_tiet} — ${d.ten_san_pham}`;
@@ -65,7 +67,7 @@ async function moFormGiaCong(b, g, luu) {
         : S.dm.nc.filter((n) => n.dang_dung).map((n) => n.id);
       if (g && !ds.includes(g.nguyen_cong_id)) ds.push(g.nguyen_cong_id);
       const soKhoa = (dongChon.dong_cv_nguyen_cong || []).filter((x) => x.khoa && x.nguyen_cong_id !== g?.nguyen_cong_id).length;
-      const ncChon = d0 && d0.dong === dongChon.id && d0.nc ? d0.nc : g?.nguyen_cong_id;
+      const ncChon = d0 && d0.dong === dongChon.id && d0.nc ? d0.nc : (chonSan && chonSan.dong === dongChon.id ? chonSan.nc : g?.nguyen_cong_id);
       const coDs = !!(dongChon.dong_cv_nguyen_cong && dongChon.dong_cv_nguyen_cong.length);
       $('#gc-nc', m).innerHTML = (!ds.length ? `<option value="">— Mọi nguyên công của dòng này đã giao cho người khác —</option>` : '')
         + (ds.length > 1 || !coDs ? '<option value="">— Chọn nguyên công —</option>' : '') + ds.map((ncId) => {
