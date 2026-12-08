@@ -11,6 +11,7 @@ const PHU_DE = {
 };
 function veNav() {
   const muc = [['#/bao-ca', 'baoCa', 'Báo ca']];
+  if (coVai('cong_nhan')) muc.push(['#/viec', 'viec', 'Việc được giao', 'Việc']);
   if (laDuyet()) muc.push(['#/duyet', 'duyet', 'Duyệt']);
   if (laDuyet()) muc.push(['#/phieu', 'phieu', 'Phiếu giao việc', 'Phiếu']);
   muc.push(laDuyet() ? ['#/bao-cao', 'baoCao', 'Báo cáo'] : ['#/bao-cao/phieu-thang', 'baoCao', 'Phiếu tháng']);
@@ -99,6 +100,7 @@ async function veManHinh(p) {
   {
     if (p[0] === 'bao-ca' && p[1]) return await manHinhBaoCa(p[1]);
     if (p[0] === 'bao-ca') return await danhSachBaoCa();
+    if (p[0] === 'viec') return await manHinhViecDuocGiao();
     if (p[0] === 'duyet' && laDuyet()) return await manHinhDuyet();
     if (p[0] === 'phieu' && p[1] === 'moi' && laQD()) return manHinhPhieuMoi();
     if (p[0] === 'phieu' && p[1] === 'nhap' && laQD()) return manHinhNhapPhieu();

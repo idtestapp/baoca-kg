@@ -4,13 +4,13 @@
 
 const NK_BANG = {
   bao_ca: 'Báo ca', bao_ca_gia_cong: 'Dòng gia công', bao_ca_dung: 'Dừng máy / chờ việc', yeu_cau_sua: 'Yêu cầu sửa',
-  phieu_giao_viec: 'Phiếu giao việc', dong_cong_viec: 'Dòng công việc', dong_cv_nguyen_cong: 'Nguyên công của dòng',
+  phieu_giao_viec: 'Phiếu giao việc', dong_cong_viec: 'Dòng công việc', dong_cv_nguyen_cong: 'Nguyên công của dòng', phan_viec: 'Phân việc',
   nhan_vien: 'Nhân viên', nhan_vien_ho_so: 'Hồ sơ nhân viên', cau_hinh: 'Cấu hình', ky_chot: 'Chốt kỳ',
   nhom: 'Nhóm', to_sx: 'Tổ', nguyen_nhan_loi: 'Nguyên nhân lỗi',
 };
 const NK_NHOM = {
   bao_ca: ['bao_ca', 'bao_ca_gia_cong', 'bao_ca_dung', 'yeu_cau_sua'],
-  phieu: ['phieu_giao_viec', 'dong_cong_viec', 'dong_cv_nguyen_cong'],
+  phieu: ['phieu_giao_viec', 'dong_cong_viec', 'dong_cv_nguyen_cong', 'phan_viec'],
   nhan_vien: ['nhan_vien', 'nhan_vien_ho_so'],
   danh_muc: ['cau_hinh', 'nhom', 'to_sx', 'nguyen_nhan_loi'],
   ky_chot: ['ky_chot'],
@@ -229,7 +229,8 @@ async function qtNhatKy(el) {
       const nhan = x.bang === 'bao_ca_gia_cong' ? `${(ctx.dong.get(r.dong_cv_id) || {}).chi_tiet || 'Dòng #' + r.dong_cv_id} · ${tenNC(r.nguyen_cong_id)} · ${maMay(r.may_id)}`
         : x.bang === 'bao_ca_dung' ? `${r.loai === 'dung_may' ? 'Dừng máy' : 'Chờ việc'}${r.may_id ? ' · ' + maMay(r.may_id) : ''}`
           : x.bang === 'dong_cong_viec' ? `${r.ten_san_pham || ''} – ${r.chi_tiet || ''}`
-            : x.bang === 'dong_cv_nguyen_cong' ? `${(ctx.dong.get(r.dong_cv_id) || {}).chi_tiet || ''} · ${tenNC(r.nguyen_cong_id)}` : '';
+            : x.bang === 'dong_cv_nguyen_cong' ? `${(ctx.dong.get(r.dong_cv_id) || {}).chi_tiet || ''} · ${tenNC(r.nguyen_cong_id)}`
+              : x.bang === 'phan_viec' ? `${(ctx.dong.get(r.dong_cv_id) || {}).chi_tiet || ''} · ${tenNC(r.nguyen_cong_id)} · ${tenNV(r.nhan_vien_id)}` : '';
       const loaiHD = { INSERT: 'them', UPDATE: 'sua', DELETE: 'xoa' }[x.hanh_dong];
       return `<div class="card nk-the">
         <div class="nk-the-dau"><span class="nk-hd ${loaiHD}">${NK_HANH_DONG[x.hanh_dong]}</span> <b>${esc(nkBang(x))}</b>${nhan ? ` <span class="muted">· ${esc(nhan)}</span>` : ''}
@@ -239,7 +240,7 @@ async function qtNhatKy(el) {
           : '<p class="muted small">Không có trường nào đổi giá trị.</p>'}</div>`;
     };
     // Thứ tự dễ đọc: báo ca/phiếu trước, các dòng con sau
-    const thuTu = ['bao_ca', 'yeu_cau_sua', 'bao_ca_gia_cong', 'bao_ca_dung', 'phieu_giao_viec', 'dong_cong_viec', 'dong_cv_nguyen_cong'];
+    const thuTu = ['bao_ca', 'yeu_cau_sua', 'bao_ca_gia_cong', 'bao_ca_dung', 'phieu_giao_viec', 'dong_cong_viec', 'dong_cv_nguyen_cong', 'phan_viec'];
     const rows = [...g.rows].sort((a, b) => (thuTu.indexOf(a.bang) + 1 || 99) - (thuTu.indexOf(b.bang) + 1 || 99) || a.id - b.id);
     el2.innerHTML = `<aside class="nct nk-ngan" role="dialog">
       <div class="nct-dau"><div class="nct-tieu"><h3>${esc(g.viec)}</h3>

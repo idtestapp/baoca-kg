@@ -4,15 +4,17 @@
 /* ---- Form thêm / sửa dòng gia công ---- */
 async function moFormGiaCong(b, g, luu) {
   // Dòng công việc: tìm trên máy chủ (hàng chục nghìn dòng đang mở không tải hết về máy)
-  let dongs = await chay(null, () => timDongMo(''));
+  const nvBC = b.nhan_vien_id;
+  let dongs = await chay(null, () => timDongMo('', null, nvBC));
   if (!dongs) return;
   let tongDong = dongs.tong;
   // Phần nhập dở lần trước (nếu có) của đúng hộp này
   const khoaND = `gc:${b.id}:${g ? g.id : 'moi'}`;
   const nd = nhapDoLay(khoaND), d0 = nd ? nd.duLieu || {} : null;
   const gt = (k, mac) => (d0 && d0[k] !== undefined && d0[k] !== null ? d0[k] : mac);
-  let dongChon = g ? ((await timDongMo('', [g.dong_cv_id]))[0] || null)
-    : (d0 && d0.dong ? ((await chay(null, () => timDongMo('', [d0.dong]))) || [])[0] || null : null);
+  let dongChon = g ? ((await timDongMo('', [g.dong_cv_id], nvBC))[0] || null)
+    : (d0 && d0.dong ? ((await chay(null, () => timDongMo('', [d0.dong], nvBC))) || [])[0] || null : null);
+  const tenBC = b.nhan_vien_id === S.me.id ? 'bạn' : tenNV(b.nhan_vien_id);
   let tienDo = [];
   const nhanDong = (d) => `${d.phieu_giao_viec?.uu_tien === 'khan_cap' ? '🔴 ' : ''}${d.chi_tiet} — ${d.ten_san_pham}`;
   moModal(`<h3>${g ? 'Sửa dòng gia công' : 'Thêm dòng gia công'}</h3>${tinNhapDo(nd)}
@@ -20,7 +22,7 @@ async function moFormGiaCong(b, g, luu) {
       <input type="search" id="gc-tim" placeholder="Gõ tên chi tiết, sản phẩm, số phiếu, KH lệnh…" ${g ? 'disabled' : ''}>
       <div class="pick ${g ? 'hide' : ''}" id="gc-ds"></div>
       <div id="gc-dong" class="tin ${dongChon ? '' : 'hide'}"></div></label>
-    <label class="f"><span>Nguyên công</span><select id="gc-nc"></select><div class="muted small" id="gc-con"></div></label>
+    <label class="f"><span>Nguyên công</span><select id="gc-nc"></select><div class="muted small" id="gc-con"></div><div class="muted small" id="gc-khoa"></div></label>
     <label class="f"><span>Máy</span><select id="gc-may" class="tim">${g ? '' : '<option value="">— Gõ mã hoặc tên máy để tìm —</option>'}${S.dm.may.filter((m) => m.dang_dung || (g && m.id === g.may_id)).map((m) => `<option value="${m.id}" ${Number(gt('may', g?.may_id)) === m.id ? 'selected' : ''}>${esc(m.ma_may)} · ${esc(m.ten_may)}</option>`).join('')}</select></label>
     <div class="grid3">
       <label class="f"><span>SL OK</span><input type="number" id="gc-ok" min="0" step="1" value="${esc(gt('ok', g ? g.sl_ok : 0))}" inputmode="numeric"></label>
@@ -32,7 +34,7 @@ async function moFormGiaCong(b, g, luu) {
     <p class="muted small">Chưa xong chiếc nào trong ngày thì để OK = 0, NG = 0 và chỉ ghi phút máy (gia công dở).</p>
     <div class="actions"><button class="btn chinh" id="gc-luu">Lưu</button><button class="btn" id="gc-huy">Hủy</button></div>`, (m) => {
     const veDs = () => {
-      $('#gc-ds', m).innerHTML = dongs.map((d) => `<div data-d="${d.id}" class="${dongChon && dongChon.id === d.id ? 'on' : ''}">${esc(nhanDong(d))}${d.cua_toi ? ' <span class="badge nhap">vừa làm</span>' : ''}
+      $('#gc-ds', m).innerHTML = dongs.map((d) => `<div data-d="${d.id}" class="${dongChon && dongChon.id === d.id ? 'on' : ''}">${esc(nhanDong(d))}${d.duoc_giao ? ' <span class="badge hoan_tat">được giao</span>' : ''}${d.cua_toi ? ' <span class="badge nhap">vừa làm</span>' : ''}
           <small>${esc(d.phieu_giao_viec.so_phieu)}${d.phieu_giao_viec.so_lenh_kh ? ' · KH ' + esc(d.phieu_giao_viec.so_lenh_kh) : ''} · giao ${d.sl_giao}</small></div>`).join('')
         || '<div class="muted">Không có dòng công việc đang mở phù hợp.</div>';
       if (tongDong > dongs.length) $('#gc-ds', m).insertAdjacentHTML('beforeend', `<div class="muted small">Đang hiện ${dongs.length}/${fmtSo(tongDong)} dòng phù hợp — gõ thêm số phiếu, KH lệnh, tên chi tiết để thu hẹp.</div>`);
@@ -45,7 +47,7 @@ async function moFormGiaCong(b, g, luu) {
         const lan = ++lanTim;
         $('#gc-ds', m).classList.add('dang-tim');
         try {
-          const kq = await timDongMo(chu);
+          const kq = await timDongMo(chu, null, nvBC);
           if (lan !== lanTim) return;
           dongs = kq; tongDong = kq.tong; veDs();
         } catch (e) { if (!e.daRoi) toast(thongBaoLoi(e), true); } finally { if (lan === lanTim) $('#gc-ds', m).classList.remove('dang-tim'); }
@@ -56,17 +58,23 @@ async function moFormGiaCong(b, g, luu) {
       $('#gc-dong', m).classList.remove('hide');
       $('#gc-dong', m).innerHTML = `<b>${esc(dongChon.chi_tiet)}</b> — ${esc(dongChon.ten_san_pham)}<br><span class="small">${esc(dongChon.phieu_giao_viec?.so_phieu || '')} · giao ${dongChon.sl_giao}</span>`;
       tienDo = await q(sb.rpc('tien_do_dong', { p_dong_ids: [dongChon.id] }));
+      // Nguyên công đã giao cho người khác (khoa) không chọn được; dòng cũ đang sửa vẫn giữ nguyên công của nó
+      const ttNC = Object.fromEntries((dongChon.dong_cv_nguyen_cong || []).map((x) => [x.nguyen_cong_id, x]));
       const ds = dongChon.dong_cv_nguyen_cong && dongChon.dong_cv_nguyen_cong.length
-        ? dongChon.dong_cv_nguyen_cong.slice().sort((a, c) => (a.thu_tu ?? 99) - (c.thu_tu ?? 99)).map((x) => x.nguyen_cong_id)
+        ? dongChon.dong_cv_nguyen_cong.slice().sort((a, c) => (a.thu_tu ?? 99) - (c.thu_tu ?? 99)).filter((x) => !x.khoa || x.nguyen_cong_id === g?.nguyen_cong_id).map((x) => x.nguyen_cong_id)
         : S.dm.nc.filter((n) => n.dang_dung).map((n) => n.id);
       if (g && !ds.includes(g.nguyen_cong_id)) ds.push(g.nguyen_cong_id);
+      const soKhoa = (dongChon.dong_cv_nguyen_cong || []).filter((x) => x.khoa && x.nguyen_cong_id !== g?.nguyen_cong_id).length;
       const ncChon = d0 && d0.dong === dongChon.id && d0.nc ? d0.nc : g?.nguyen_cong_id;
       const coDs = !!(dongChon.dong_cv_nguyen_cong && dongChon.dong_cv_nguyen_cong.length);
-      $('#gc-nc', m).innerHTML = (ds.length > 1 || !coDs ? '<option value="">— Chọn nguyên công —</option>' : '') + ds.map((ncId) => {
+      $('#gc-nc', m).innerHTML = (!ds.length ? `<option value="">— Mọi nguyên công của dòng này đã giao cho người khác —</option>` : '')
+        + (ds.length > 1 || !coDs ? '<option value="">— Chọn nguyên công —</option>' : '') + ds.map((ncId) => {
         const td = tienDo.find((x) => x.nguyen_cong_id === ncId);
         const con = td ? td.con_lai : dongChon.sl_giao;
-        return `<option value="${ncId}" ${ncChon === ncId ? 'selected' : ''}>${esc(tenNC(ncId))} — còn ${con}</option>`;
+        const giao = ttNC[ncId] && ttNC[ncId].giao;
+        return `<option value="${ncId}" ${ncChon === ncId ? 'selected' : ''}>${esc(tenNC(ncId))} — còn ${con}${giao ? ` · giao cho ${esc(tenBC)} ${giao}` : ''}</option>`;
       }).join('');
+      $('#gc-khoa', m).textContent = soKhoa ? `${soKhoa} nguyên công khác của dòng này đã giao cho người khác nên không hiện.` : '';
       if (!coDs) ganTaoNhanh($('#gc-nc', m), 'nc');
       hienCon();
     };

@@ -91,8 +91,10 @@ function manHinhBaoCaMoi() {
 
 /* Tìm dòng công việc đang mở trên máy chủ (gõ không dấu, nhiều từ). Chữ rỗng: gợi ý việc mình vừa làm, việc khẩn, sắp đến hạn.
    Trả về mảng dòng (cùng dạng như trước: có phieu_giao_viec, dong_cv_nguyen_cong) kèm thuộc tính .tong = tổng số dòng phù hợp. */
-async function timDongMo(chu, ids = null) {
-  const rows = (await q(sb.rpc('tim_dong_mo', { p_tu: chu || '', p_gioi_han: 40, p_ids: ids }))) || [];
+// nv: người của báo ca (nhập hộ thì là công nhân được nhập hộ): nguyên công đã giao cho người khác được đánh dấu khoa,
+// dòng mà mọi nguyên công đã giao cho người khác thì không hiện; việc được giao cho người này lên đầu.
+async function timDongMo(chu, ids = null, nv = null) {
+  const rows = (await q(sb.rpc('tim_dong_mo', { p_tu: chu || '', p_gioi_han: 40, p_ids: ids, p_nv: nv }))) || [];
   const ds = rows.map((r) => ({ ...r, phieu_giao_viec: { so_phieu: r.so_phieu, so_lenh_kh: r.so_lenh_kh, uu_tien: r.uu_tien, trang_thai: r.trang_thai_phieu, tien_do_hoan_thanh: r.tien_do_hoan_thanh },
     dong_cv_nguyen_cong: r.nguyen_cong || [] }));
   ds.tong = rows.length ? Number(rows[0].tong) : 0;
