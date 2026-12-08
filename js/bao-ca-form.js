@@ -140,17 +140,18 @@ function moSuaSoLieu(b, dongMap, cheDo) {
   moModal(`<h3>${yeuCau ? 'Yêu cầu sửa báo ca đã duyệt' : 'Sửa số liệu báo ca'}</h3>
     <p class="muted small">Sửa trực tiếp vào ô. Tick "Xóa" để bỏ dòng. ${yeuCau ? 'Yêu cầu sẽ được trưởng ca hoặc quản đốc xem xét.' : 'Mọi thay đổi được ghi nhật ký kèm lý do.'}</p>
     <label class="f"><span>Giờ công (phút)</span><input type="number" id="ss-gc" min="1" value="${b.gio_cong_phut}"></label>
-    <div class="scroll"><table class="t"><tr><th>Chi tiết / nguyên công / máy</th><th class="n">OK</th><th class="n">NG</th><th>Số BB</th><th>Nguyên nhân lỗi</th><th class="n">Phút</th><th>Xóa</th></tr>
-    ${ds.map((g) => `<tr data-g="${g.id}"><td class="small">${esc(dongMap[g.dong_cv_id]?.chi_tiet || '')}<br><span class="muted">${esc(tenNC(g.nguyen_cong_id))} · ${esc(maMay(g.may_id))}</span></td>
-      <td><input type="number" min="0" data-k="sl_ok" value="${g.sl_ok}" style="width:64px"></td>
-      <td><input type="number" min="0" data-k="sl_ng" value="${g.sl_ng}" style="width:64px"></td>
-      <td><input type="text" data-k="so_bien_ban" value="${esc(g.so_bien_ban || '')}" style="width:90px"></td>
-      <td style="min-width:150px"><span class="small ct-txt">${esc(fmtNgCT(g.ng_chi_tiet))}</span> <button type="button" class="btn nho" data-ct="${g.id}">Ghi lỗi</button></td>
-      <td><input type="number" min="1" data-k="phut_may" value="${g.phut_may}" style="width:70px"></td>
-      <td><input type="checkbox" class="chk" data-xoa></td></tr>`).join('')}
-    </table></div>
+    <table class="t bang-sua"><tr><th>Chi tiết / nguyên công / máy</th><th class="n">OK</th><th class="n">NG</th><th>Số BB</th><th>Nguyên nhân lỗi</th><th class="n">Phút máy</th><th>Xóa</th></tr>
+    ${ds.map((g) => `<tr data-g="${g.id}"><td class="ten small"><b>${esc(dongMap[g.dong_cv_id]?.chi_tiet || '')}</b><br><span class="muted">${esc(tenNC(g.nguyen_cong_id))} · ${esc(maMay(g.may_id))}</span></td>
+      <td data-nhan="OK"><input type="number" min="0" inputmode="numeric" data-k="sl_ok" value="${g.sl_ok}"></td>
+      <td data-nhan="NG"><input type="number" min="0" inputmode="numeric" data-k="sl_ng" value="${g.sl_ng}"></td>
+      <td data-nhan="Số biên bản"><input type="text" data-k="so_bien_ban" value="${esc(g.so_bien_ban || '')}"></td>
+      <td class="ng-loi" data-nhan="Nguyên nhân lỗi"><span class="small ct-txt">${esc(fmtNgCT(g.ng_chi_tiet))}</span> <button type="button" class="btn nho" data-ct="${g.id}">Ghi lỗi</button></td>
+      <td data-nhan="Phút máy"><input type="number" min="1" inputmode="numeric" data-k="phut_may" value="${g.phut_may}"></td>
+      <td class="xoa"><label class="o-chon"><input type="checkbox" class="chk" data-xoa><span class="nhan-xoa">Xóa dòng</span></label></td></tr>`).join('')}
+    </table>
     <label class="f" style="margin-top:10px"><span>Lý do</span><textarea id="ss-ld" rows="2"></textarea></label>
     <div class="actions"><button class="btn chinh" id="ss-ok">${yeuCau ? 'Gửi yêu cầu' : 'Lưu thay đổi'}</button><button class="btn" id="ss-huy">Hủy</button></div>`, (m) => {
+    m.classList.add('rong'); // bảng 7 cột: hộp rộng trên máy tính; điện thoại mỗi dòng thành một thẻ (xem app.css)
     $('#ss-huy', m).onclick = dongModal;
     const ct = Object.fromEntries(ds.map((g) => [g.id, g.ng_chi_tiet ? g.ng_chi_tiet.map((x) => ({ ...x })) : null]));
     $$('[data-ct]', m).forEach((nut) => {

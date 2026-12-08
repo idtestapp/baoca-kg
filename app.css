@@ -512,3 +512,37 @@ input[type=checkbox]:focus, input[type=radio]:focus { box-shadow: none; outline:
 input[type=checkbox]:focus-visible, input[type=radio]:focus-visible { outline: 2px solid var(--nhan); outline-offset: 2px; }
 /* Ô đánh dấu trong bảng: không nhận chiều cao/đệm của ô nhập (table.t input) — trước đây cao 34px nên vùng bấm và viền bị to hơn ô vuông */
 table.t input[type=checkbox], table.t input[type=radio], input.chon-hang, th.o-chon-cot input { min-height: 0 !important; height: 18px; width: 18px; padding: 0 !important; border-radius: 4px; vertical-align: middle; }
+
+/* Quản trị › Lỗi app */
+#la-bang td.nowrap { white-space: nowrap; }
+#la-bang tr.moi td:first-child { box-shadow: inset 3px 0 0 var(--do); }
+#la-bang details summary { cursor: pointer; }
+#la-bang pre { max-width: 60ch; overflow-wrap: anywhere; }
+
+/* Hộp thoại có bảng nhiều cột (Sửa số liệu báo ca): rộng ra trên máy tính để không phải kéo ngang */
+.modal.rong { max-width: 960px; }
+table.bang-sua td { vertical-align: middle; }
+table.bang-sua td.ten { min-width: 170px; }
+table.bang-sua input[type=number] { width: 72px; text-align: right; }
+table.bang-sua input[type=text] { width: 110px; }
+table.bang-sua td.ng-loi { min-width: 150px; }
+table.bang-sua td.ng-loi .ct-txt:not(:empty) { display: block; margin-bottom: 4px; }
+table.bang-sua td.xoa { text-align: center; }
+table.bang-sua .nhan-xoa { display: none; }
+/* Điện thoại, máy tính bảng dọc: mỗi dòng một thẻ, ô có nhãn, không kéo ngang */
+@media (max-width: 899px) {
+  table.bang-sua, table.bang-sua tbody { display: block; }
+  table.bang-sua tr:first-child { display: none; }
+  table.bang-sua tr[data-g] { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 10px;
+    padding: 12px 0; border-bottom: 1px solid var(--vien); }
+  table.bang-sua tr[data-g]:last-child { border-bottom: 0; }
+  table.bang-sua td { display: block; border: 0; padding: 0; min-width: 0; text-align: left; }
+  table.bang-sua td.ten { grid-column: 1 / -1; min-width: 0; font-size: 14px; }
+  table.bang-sua td.ng-loi { grid-column: span 2; min-width: 0; }
+  table.bang-sua td[data-nhan]::before { content: attr(data-nhan); display: block; font-size: 11.5px; color: var(--mo); margin-bottom: 3px; }
+  table.bang-sua input[type=number], table.bang-sua input[type=text] { width: 100%; }
+  table.bang-sua td.xoa { grid-column: 1 / -1; text-align: left; }
+  table.bang-sua .nhan-xoa { display: inline; }
+}
+table.bang-sua .o-chon { margin: 0; }
+table.bang-sua th.n { text-align: center; }

@@ -5,10 +5,10 @@
    QUẢN TRỊ
    ===================================================================== */
 async function manHinhQuanTri(tab) {
-  const tabs = [['cau-hinh', 'Cấu hình'], ['nhan-vien', 'Nhân viên'], ['nhom', 'Nhóm'], ['to', 'Tổ'], ['may', 'Máy móc'], ['ca', 'Ca làm việc'], ['nguyen-cong', 'Nguyên công'], ['loi', 'Nguyên nhân lỗi'], ['ly-do', 'Lý do dừng'], ['chot-ky', 'Chốt kỳ'], ['nhat-ky', 'Nhật ký sửa']];
+  const tabs = [['cau-hinh', 'Cấu hình'], ['nhan-vien', 'Nhân viên'], ['nhom', 'Nhóm'], ['to', 'Tổ'], ['may', 'Máy móc'], ['ca', 'Ca làm việc'], ['nguyen-cong', 'Nguyên công'], ['loi', 'Nguyên nhân lỗi'], ['ly-do', 'Lý do dừng'], ['chot-ky', 'Chốt kỳ'], ['nhat-ky', 'Nhật ký sửa'], ['loi-app', 'Lỗi app']];
   await taiDanhMuc();
   $('#main').innerHTML = `<h1>Quản trị</h1><div class="tabs">${tabs.map(([k, t]) => `<a href="#/quan-tri/${k}" class="${tab === k ? 'on' : ''}">${t}</a>`).join('')}</div><div id="qt"></div>`;
-  const f = { 'nhan-vien': qtNhanVien, nhom: qtNhom, to: qtTo, loi: qtLoi, may: qtMay, ca: qtCa, 'nguyen-cong': qtNguyenCong, 'ly-do': qtLyDo, 'cau-hinh': qtCauHinh, 'chot-ky': qtChotKy, 'nhat-ky': qtNhatKy }[tab];
+  const f = { 'nhan-vien': qtNhanVien, nhom: qtNhom, to: qtTo, loi: qtLoi, may: qtMay, ca: qtCa, 'nguyen-cong': qtNguyenCong, 'ly-do': qtLyDo, 'cau-hinh': qtCauHinh, 'chot-ky': qtChotKy, 'nhat-ky': qtNhatKy, 'loi-app': qtLoiApp }[tab];
   if (f) await f($('#qt'));
 }
 

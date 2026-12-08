@@ -6,7 +6,7 @@ const PHU_DE = {
   'bao-ca': 'Báo ca của bạn theo từng ngày. Bản nháp sửa được; gửi duyệt rồi thì chờ trưởng ca hoặc quản đốc duyệt.',
   duyet: 'Báo ca và yêu cầu sửa đang chờ duyệt. Người tự nhập hoặc nhập hộ không tự duyệt được.',
   phieu: 'Phiếu giao việc của xí nghiệp. Phiếu khẩn cấp và sắp đến hạn hiện lên trước.',
-  'quan-tri': 'Tài khoản, danh mục, cấu hình, chốt kỳ và nhật ký sửa.',
+  'quan-tri': 'Tài khoản, danh mục, cấu hình, chốt kỳ, nhật ký sửa và lỗi app.',
   'tai-khoan': 'Thông tin đăng nhập và đổi mật khẩu.',
 };
 function veNav() {
@@ -18,6 +18,18 @@ function veNav() {
   muc.push(['#/tai-khoan', 'taiKhoan', 'Tài khoản']);
   $('#nav').innerHTML = muc.map(([h, i, t, ngan]) => `<a href="${h}" data-h="${h}">${svg(i)}<span class="nhan-dai">${t}</span><span class="nhan-ngan">${ngan || t}</span><span class="dem hide"></span></a>`).join('');
   capNhatSoChoDuyet();
+  capNhatSoLoiApp();
+}
+// Quản trị: số lỗi app mới kể từ lần xem gần nhất, hiện trên mục Quản trị
+async function capNhatSoLoiApp() {
+  if (!laQT()) return;
+  try {
+    let tu = null;
+    try { tu = localStorage.getItem('loi-app-da-xem'); } catch (e) { /* bỏ qua */ }
+    const { count } = await sb.from('loi_giao_dien').select('id', { count: 'exact', head: true }).gt('lan_cuoi', tu || new Date(Date.now() - 7 * 864e5).toISOString());
+    const el = $('#nav a[data-h="#/quan-tri"] .dem');
+    if (el) { el.textContent = count || ''; el.classList.toggle('hide', !count); el.title = count ? `${count} lỗi app mới` : ''; }
+  } catch (e) { /* bỏ qua */ }
 }
 // Thêm dòng mô tả dưới tiêu đề các màn hình danh sách
 function themPhuDe(p) {
@@ -78,6 +90,7 @@ async function dieuHuong() {
   } catch (e) {
     if ((e && e.daRoi) || luot !== S.luot) return; // màn hình này đã bị bỏ, lỗi (nếu có) không còn ý nghĩa
     console.error(e);
+    ghiLoi('man-hinh', e);
     $('#main').innerHTML = `<div class="loi">${esc(thongBaoLoi(e))}</div>`;
   }
 }

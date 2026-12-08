@@ -203,9 +203,56 @@ async function chay(btn, fn) {
     btn.dataset.dangChay = '1'; btn.disabled = true; btn.classList.add('dang-chay'); btn.setAttribute('aria-busy', 'true');
   }
   try { return await fn(); }
-  catch (e) { if (e && e.daRoi) return undefined; console.error(e); toast(thongBaoLoi(e), true); return undefined; }
+  catch (e) { if (e && e.daRoi) return undefined; console.error(e); ghiLoi('nut', e); toast(thongBaoLoi(e), true); return undefined; }
   finally { if (btn) { delete btn.dataset.dangChay; btn.disabled = false; btn.classList.remove('dang-chay'); btn.removeAttribute('aria-busy'); } }
 }
+/* ---------- Ghi lỗi bất ngờ về máy chủ (bảng loi_giao_dien, xem ở Quản trị › Lỗi app) ----------
+   Chỉ ghi lỗi lạ: lỗi JavaScript, màn hình/nút lỗi không rõ lý do, máy chủ quá thời gian hoặc báo lỗi lạ.
+   Không ghi thông báo nghiệp vụ có chủ đích (mã P0001), dữ liệu trùng, sai ràng buộc, không có quyền, mất mạng, đăng nhập.
+   Mỗi lần mở app gửi tối đa 20 lỗi khác nhau; chưa đăng nhập hoặc mất mạng thì giữ lại gửi sau. */
+const PHIEN_BAN = ((document.querySelector('script[src*="nen.js?v="]') || {}).src || '').match(/v=(\w+)/)?.[1] || '';
+const LOI_CHO = [];
+const LOI_DA_GHI = new Set();
+function laLoiBatNgo(e) {
+  if (!e || e.daRoi) return false;
+  const m = String(e.message || e);
+  if (/Failed to fetch|NetworkError|Load failed|network|Invalid login|banned|JWT expired|refresh token/i.test(m)) return false;
+  if (/^Auth/.test(e.name || '')) return false;
+  if (['P0001', '23505', '23514', '23502', '42501', 'PGRST301'].includes(e.code)) return false;
+  return true;
+}
+function ghiLoi(loai, e) {
+  try {
+    if (!laLoiBatNgo(e)) return;
+    const td = String(e.message || e).slice(0, 500);
+    if (LOI_DA_GHI.has(td) || LOI_DA_GHI.size >= 20) return;
+    LOI_DA_GHI.add(td);
+    const ct = [e.code ? 'Mã: ' + e.code : '', e.details ? 'Chi tiết: ' + e.details : '', e.hint ? 'Gợi ý: ' + e.hint : '', e.stack || ''].filter(Boolean).join('\n');
+    LOI_CHO.push({ loai, thong_diep: td, chi_tiet: ct.slice(0, 3000), trang: location.hash || '#/', phien_ban: PHIEN_BAN,
+      trinh_duyet: navigator.userAgent.slice(0, 300), man_hinh: `${window.innerWidth}x${window.innerHeight}`, lan: 0 });
+    guiLoi();
+  } catch (x) { /* ghi lỗi không được thì thôi, không để gây thêm lỗi */ }
+}
+async function guiLoi() {
+  if (guiLoi.dang || !S.me || !LOI_CHO.length) return;
+  guiLoi.dang = true;
+  try {
+    while (LOI_CHO.length && S.me) {
+      const { lan, ...l } = LOI_CHO[0];
+      const { error } = await sb.rpc('ghi_loi_giao_dien', { p_loi: l });
+      if (error && ++LOI_CHO[0].lan < 3) break; // mất mạng: thử lại lần sau, tối đa 3 lần
+      LOI_CHO.shift();
+    }
+  } catch (x) { /* bỏ qua */ } finally { guiLoi.dang = false; }
+}
+setInterval(guiLoi, 30 * 1000);
+window.addEventListener('error', (ev) => {
+  const t = ev.target;
+  if (t && t !== window && t.tagName === 'SCRIPT') { ghiLoi('tai-file', { message: 'Không tải được file ' + (t.src || '').replace(location.origin, '') }); return; }
+  if (t === window || !t) ghiLoi('js', ev.error || { message: `${ev.message || 'Lỗi JavaScript'}${ev.filename ? ` (${ev.filename.split('/').pop()}:${ev.lineno})` : ''}` });
+}, true);
+window.addEventListener('unhandledrejection', (e) => { if (!(e.reason && e.reason.daRoi)) ghiLoi('promise', e.reason || { message: 'Promise bị từ chối không rõ lý do' }); });
+
 const coVai = (v) => !!S.me && S.me.vai_tro.includes(v);
 const laQT = () => coVai('quan_tri');
 const laQD = () => coVai('quan_doc') || laQT();

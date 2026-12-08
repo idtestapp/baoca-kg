@@ -266,3 +266,39 @@ async function qtNhatKy(el) {
   $('#nk-them').onclick = (e) => chay(e.target, () => tai(true));
   await tai(false);
 }
+
+/* =====================================================================
+   LỖI APP: lỗi bất ngờ gửi về từ máy người dùng (bảng loi_giao_dien, 18_loi_giao_dien.sql)
+   ===================================================================== */
+const LOAI_LOI_APP = { js: 'Lỗi JavaScript', promise: 'Lỗi xử lý ngầm', 'man-hinh': 'Màn hình không mở được', nut: 'Thao tác lỗi', 'tai-file': 'Không tải được file' };
+function thietBi(ua) {
+  ua = ua || '';
+  const os = /iPhone|iPad/.test(ua) ? 'iPhone/iPad' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'Mac' : 'Khác';
+  const tr = /Edg\//.test(ua) ? 'Edge' : /CriOS|Chrome\//.test(ua) ? 'Chrome' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : '';
+  return [os, tr].filter(Boolean).join(' · ');
+}
+async function qtLoiApp(el) {
+  let daXem = null;
+  try { daXem = localStorage.getItem('loi-app-da-xem'); localStorage.setItem('loi-app-da-xem', new Date().toISOString()); } catch (e) { /* bỏ qua */ }
+  const ds = await q(sb.from('loi_giao_dien').select('*').order('lan_cuoi', { ascending: false }).limit(500));
+  capNhatSoLoiApp();
+  const tong = ds.reduce((a, x) => a + so(x.so_lan), 0);
+  const moi = daXem ? ds.filter((x) => x.lan_cuoi > daXem).length : 0;
+  el.innerHTML = `<div class="card"><p style="margin:0">Lỗi bất ngờ app gặp trên máy người dùng, tự gửi về (lỗi quá 90 ngày tự xóa).
+      Nên xem mỗi tuần; lỗi lặp lại hoặc nhiều người cùng gặp thì gửi cho người bảo trì app (chụp màn hình hoặc bấm vào dòng để xem chi tiết).</p></div>
+    <div class="row sb" style="margin:10px 0"><span class="muted small">${ds.length ? `${fmtSo(ds.length)} lỗi khác nhau · ${fmtSo(tong)} lần${moi ? ` · <b>${fmtSo(moi)} mới</b> từ lần xem trước` : ''}` : ''}</span>
+      ${ds.length ? '<button class="btn do nho" id="la-xoa">Xóa hết (đã xử lý xong)</button>' : ''}</div>
+    ${ds.length ? `<div class="scroll"><table class="t" id="la-bang"><tr><th>Lần cuối</th><th>Người gặp</th><th>Loại</th><th>Thông báo</th><th class="n">Số lần</th><th>Đang ở</th><th>Thiết bị</th><th>Bản app</th></tr>
+      ${ds.map((x) => `<tr class="${daXem && x.lan_cuoi > daXem ? 'moi' : ''}"><td class="nowrap">${gioVN(x.lan_cuoi)}</td><td>${esc(maNV(x.nhan_vien_id))} · ${esc(tenNV(x.nhan_vien_id))}</td>
+        <td>${esc(LOAI_LOI_APP[x.loai] || x.loai)}</td>
+        <td><details><summary>${esc(x.thong_diep)}</summary><pre class="small" style="white-space:pre-wrap;margin:6px 0 0">${esc(x.chi_tiet || '(không có chi tiết)')}\n\nLần đầu: ${gioVN(x.thoi_diem)} · Màn hình ${esc(x.man_hinh || '')}\n${esc(x.trinh_duyet || '')}</pre></details></td>
+        <td class="n">${fmtSo(x.so_lan)}</td><td>${esc(x.trang || '')}</td><td class="nowrap">${esc(thietBi(x.trinh_duyet))}</td><td>${esc(x.phien_ban || '')}</td></tr>`).join('')}</table></div>`
+    : '<div class="card muted">Chưa có lỗi nào được ghi nhận.</div>'}`;
+  const nut = $('#la-xoa');
+  if (nut) nut.onclick = () => chay(nut, async () => {
+    if (!(await hoi('Xóa hết lỗi app', `Xóa ${fmtSo(ds.length)} lỗi đang hiện? Chỉ nên xóa khi đã xử lý xong; lỗi mới sau này vẫn được ghi tiếp.`, 'Xóa hết', true))) return;
+    await q(sb.from('loi_giao_dien').delete().lte('id', Math.max(...ds.map((x) => x.id))));
+    toast('Đã xóa');
+    await qtLoiApp(el);
+  });
+}
