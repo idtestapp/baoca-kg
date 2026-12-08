@@ -9,7 +9,9 @@ async function danhSachPhieu() {
   // Tìm và phân trang trên máy chủ (mỗi tháng hàng nghìn phiếu): mỗi lần 50 phiếu, bấm "Tải thêm" để xem tiếp
   let tim = S.timPhieu || '';
   const taiTrang = (boQua) => q(sb.rpc('tim_phieu', { p_tu: tim, p_trang_thai: loc, p_gioi_han: 50, p_bo_qua: boQua })).then((r) => r || []);
-  let [ds, ngBu] = await Promise.all([taiTrang(0), laQD() ? q(sb.rpc('ng_chua_giao_bu')) : Promise.resolve([])]);
+  // Số nguyên công chưa giao đủ người (trưởng ca, quản đốc): lỗi thì bỏ qua dòng nhắc, không chặn danh sách phiếu
+  let [ds, ngBu, soChuaGiao] = await Promise.all([taiTrang(0), laQD() ? q(sb.rpc('ng_chua_giao_bu')) : Promise.resolve([]),
+    laDuyet() ? sb.rpc('dem_viec_chua_giao').then((r) => (r.error ? 0 : so(r.data))) : Promise.resolve(0)]);
   let tong = ds.length ? Number(ds[0].tong) : 0;
   let ngHtml = '';
   if (ngBu.length) {
@@ -28,6 +30,8 @@ async function danhSachPhieu() {
   const hn = homNay();
   $('#main').innerHTML = `<div class="row sb"><h1>Phiếu giao việc</h1>
       ${laQD() ? '<div class="row"><a class="btn" href="#/phieu/nhap">Nhập từ Excel</a><a class="btn chinh" href="#/phieu/moi">+ Phiếu mới</a></div>' : ''}</div>
+    ${soChuaGiao ? `<div class="card row sb nhac-chua-giao"><span>Còn <b>${fmtSo(soChuaGiao)}</b> nguyên công chưa giao đủ người trên các phiếu đang mở</span>
+      <a class="btn nho" href="#/bao-cao/giao-viec" id="xem-chua-giao">Xem và giao việc →</a></div>` : ''}
     ${ngHtml}
     <div class="tabs" style="margin-top:12px">${[['mo', 'Đang mở'], ['dong', 'Đã đóng'], ['tat_ca', 'Tất cả']].map(([k, t]) => `<a href="javascript:void 0" data-loc="${k}" class="${loc === k ? 'on' : ''}">${t}</a>`).join('')}</div>
     <input type="search" id="tim-phieu" placeholder="Tìm số phiếu, KH lệnh, sản phẩm, chi tiết, ghi chú… (không cần dấu)" style="margin-bottom:6px" value="${esc(tim)}">
@@ -51,6 +55,7 @@ async function danhSachPhieu() {
   ve();
   // Gõ xong 300 ms thì tìm lại trên máy chủ
   let hen = null, lan = 0;
+  if ($('#xem-chua-giao')) $('#xem-chua-giao').onclick = () => { S.locGV = { tim: '', nv: '', to: '', chiThieu: true, ...(S.locGV || {}), theo: 'chua', locCG: '' }; };
   $('#tim-phieu').oninput = (e) => {
     clearTimeout(hen);
     hen = setTimeout(async () => {

@@ -265,6 +265,10 @@ body.dang-xuat #sidebar, body.dang-xuat #nav { display: none; }
 .loc-viec .nhanh-loc { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
 .loc-viec .nhanh-loc .btn { white-space: nowrap; flex: 0 0 auto; }
 .loc-viec .nhanh-loc .btn.on { background: var(--nhan); border-color: var(--nhan); color: #fff; }
+.loc-cg { display: flex; gap: 6px; overflow-x: auto; padding: 8px 0 2px; }
+.loc-cg .btn { white-space: nowrap; flex: 0 0 auto; }
+.loc-cg .btn.on { background: var(--nhan); border-color: var(--nhan); color: #fff; }
+.nhac-chua-giao { margin-top: 12px; border-left: 4px solid var(--vang); }
 .loc-viec .o-chon { margin: 0; }
 .chon-bc { display: flex; flex-direction: column; gap: 8px; margin: 12px 0 4px; }
 
