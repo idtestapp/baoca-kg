@@ -11,10 +11,29 @@ const gioIn = (ts) => { if (!ts) return ''; const d = new Date(ts), tz = { timeZ
   return `${d.toLocaleTimeString('en-GB', { ...tz, hour: '2-digit', minute: '2-digit' })} ${ngayVN(d.toLocaleDateString('en-CA', tz)).slice(0, 5)}`; };
 
 async function moInPhieuViec(phieu) {
-  const ds = (await q(sb.rpc('nguoi_de_in', { p_phieu: phieu ? phieu.id : null }))) || [];
+  // Việc chưa giao người sẽ không có trên phiếu in → nhắc giao trước (chỉ nhắc, không chặn)
+  const demChuaGiao = async () => {
+    if (!phieu) { const r = await sb.rpc('dem_viec_chua_giao'); return r.error ? 0 : so(r.data); }
+    const r = await sb.rpc('viec_chua_giao', { p_phan: 0, p_so_phan: 1 });
+    if (r.error || !r.data) return 0;
+    const cua = new Set(r.data.d.filter((d) => d[1] === phieu.id).map((d) => d[0]));
+    return r.data.h.filter((h) => cua.has(h[0])).length;
+  };
+  const [ds0, soChuaGiao] = await Promise.all([q(sb.rpc('nguoi_de_in', { p_phieu: phieu ? phieu.id : null })), demChuaGiao()]);
+  const ds = ds0 || [];
   const nguoi = ds.map(([nv, so, moi, bo, cuoi]) => ({ nv, so, moi, bo, cuoi, n: S.dm.nv.find((x) => x.id === nv) || { id: nv, ma_nv: '', ho_ten: '—' } }))
     .sort((a, b) => (tenToNV(a.n) || 'zz').localeCompare(tenToNV(b.n) || 'zz') || a.n.ma_nv.localeCompare(b.n.ma_nv));
-  if (!nguoi.length) { toast(phieu ? 'Phiếu này chưa phân việc cho ai, hoặc mọi việc đã làm xong.' : 'Chưa có việc nào đang giao cho người lao động.', 'err'); return; }
+  const giaoTruoc = () => {
+    dongModal();
+    S.locGV = { tim: phieu ? phieu.so_phieu : '', nv: '', to: '', chiThieu: true, ...(S.locGV || {}), theo: 'chua', locCG: '' };
+    S.locGV.tim = phieu ? phieu.so_phieu : '';
+    if (location.hash === '#/bao-cao/giao-viec') dieuHuong(); else location.hash = '#/bao-cao/giao-viec';
+  };
+  if (!nguoi.length) {
+    if (soChuaGiao && await hoi('Chưa có việc để in', `${phieu ? 'Phiếu này' : 'Các phiếu đang mở'} còn ${fmtSo(soChuaGiao)} nguyên công chưa giao người. Giao việc trước rồi in?`, 'Giao việc trước')) giaoTruoc();
+    else if (!soChuaGiao) toast(phieu ? 'Phiếu này chưa phân việc cho ai, hoặc mọi việc đã làm xong.' : 'Chưa có việc nào đang giao cho người lao động.', 'err');
+    return;
+  }
   const coMoi = nguoi.filter((x) => x.moi || x.bo).length;
   const hn = homNay(), gio = new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit' });
   const caDung = S.dm.ca.filter((c) => c.dang_dung);
@@ -23,6 +42,8 @@ async function moInPhieuViec(phieu) {
   moModal(`<h3>In phiếu việc${phieu ? ` · ${esc(phieu.so_phieu)}` : ''}</h3>
     <p class="muted small" style="margin-top:-6px">Mỗi người một phiếu ghi việc được giao, số lượng, ô để ghi máy, OK, NG, phút; cuối ca quét mã QR trên phiếu để báo ca.
       ${phieu ? 'Chỉ in việc của phiếu này.' : 'In toàn bộ việc còn lại của từng người, việc khẩn và hạn gần lên đầu.'}</p>
+    ${soChuaGiao ? `<div class="canh-bao canh-bao-in row sb"><span>${phieu ? 'Phiếu này còn' : 'Còn'} <b>${fmtSo(soChuaGiao)} nguyên công chưa giao người</b>; những việc này sẽ không có trên phiếu in.</span>
+      <button class="btn nho" id="iv-giao-truoc">Giao việc trước</button></div>` : ''}
     <div class="grid3">
       <label class="f"><span>Ngày làm</span><input type="date" id="iv-ngay" value="${Number(gio) >= 14 ? congNgay(hn, 1) : hn}"></label>
       <label class="f"><span>Ca</span><select id="iv-ca"><option value="">—</option>${caDung.map((c) => `<option value="${c.id}">${esc(c.ten)}</option>`).join('')}</select></label>
@@ -46,6 +67,7 @@ async function moInPhieuViec(phieu) {
     const hop = () => $$('#iv-ds input', m);
     const dem = () => { const n = hop().filter((c) => c.checked && c.closest('.dong-in').style.display !== 'none').length; $('#iv-ok', m).textContent = n ? `Xem và in (${n} người)` : 'Xem và in'; };
     $('#iv-huy', m).onclick = dongModal;
+    if ($('#iv-giao-truoc', m)) $('#iv-giao-truoc', m).onclick = giaoTruoc;
     $('#iv-to', m).onchange = (e) => { const v = e.target.value; $$('.dong-in', m).forEach((d) => { d.style.display = !v || d.dataset.to === v ? '' : 'none'; }); dem(); };
     $$('[data-iv-chon]', m).forEach((b) => { b.onclick = () => {
       const k = b.dataset.ivChon;
