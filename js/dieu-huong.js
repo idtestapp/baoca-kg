@@ -102,6 +102,7 @@ async function veManHinh(p) {
     if (p[0] === 'bao-ca' && p[1]) return await manHinhBaoCa(p[1]);
     if (p[0] === 'bao-ca') return await danhSachBaoCa();
     if (p[0] === 'viec') return await manHinhViecDuocGiao();
+    if (p[0] === 'in' && p[1]) return await manHinhQuetIn(p[1]);
     if (p[0] === 'duyet' && laDuyet()) return await manHinhDuyet();
     if (p[0] === 'phieu' && p[1] === 'moi' && laQD()) return manHinhPhieuMoi();
     if (p[0] === 'phieu' && p[1] === 'nhap' && laQD()) return manHinhNhapPhieu();

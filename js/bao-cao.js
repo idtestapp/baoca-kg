@@ -606,7 +606,16 @@ async function bcGiaoViec() {
     <label class="f"><span>Người làm</span><select id="l-gv-nv" class="tim"><option value="">Tất cả</option>${dsCN().map((n) => `<option value="${n.id}" ${n.id === st.nv ? 'selected' : ''}>${esc(n.ma_nv)} · ${esc(n.ho_ten)}</option>`).join('')}</select></label>
     ${S.dm.to.length ? `<label class="f"><span>Tổ</span><select id="l-gv-to"><option value="">Tất cả tổ</option>${S.dm.to.map((x) => `<option value="${x.id}" ${String(x.id) === st.to ? 'selected' : ''}>${esc(x.ten)}</option>`).join('')}</select></label>` : ''}
     <label class="f"><span>Xem theo</span><select id="l-gv-theo"><option value="viec">Từng việc</option><option value="nguoi" ${st.theo === 'nguoi' ? 'selected' : ''}>Từng người</option><option value="chua">Việc chưa giao người</option></select></label>
-    <label class="o-chon"><input type="checkbox" class="chk" id="l-gv-thieu" ${st.chiThieu ? 'checked' : ''}> Chỉ việc còn thiếu</label></div>`;
+    <label class="o-chon"><input type="checkbox" class="chk" id="l-gv-thieu" ${st.chiThieu ? 'checked' : ''}> Chỉ việc còn thiếu</label></div>
+    <div class="nhac-in"><span id="gv-in-chu" class="muted small">Phiếu việc in cho công nhân: mỗi người một phiếu, cuối ca quét mã QR để báo ca.</span>
+      <button class="btn" id="gv-in-nut">In phiếu việc</button></div>`;
+  $('#gv-in-nut').onclick = (e) => chay(e.target, () => moInPhieuViec());
+  // Nhắc in lại: người có việc mới/đổi số lượng chưa in, hoặc việc đã thôi giao sau lần in (không chặn bảng chính)
+  sb.rpc('nhac_in_lai').then(({ data: nh }) => {
+    const el = $('#gv-in-chu'); if (!el || !nh || !nh.nguoi) return;
+    el.className = 'small chu-vang';
+    el.innerHTML = `<b>${fmtSo(nh.nguoi)} người</b> có việc mới hoặc thay đổi chưa in${nh.bo ? ` (trong đó ${fmtSo(nh.bo)} người có việc đã thôi giao, tờ cũ còn ghi)` : ''} — nên in lại phiếu việc.`;
+  });
   const SO_PHAN = 4;
   $('#bc-nd').innerHTML = '<div class="loading">Đang tải phân việc trên các phiếu đang mở…</div>';
   const phan = await Promise.all(Array.from({ length: SO_PHAN }, (_, k) => q(sb.rpc('theo_doi_giao_viec', { p_phan: k, p_so_phan: SO_PHAN }))));

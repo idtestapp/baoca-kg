@@ -1,7 +1,7 @@
 name: Tải thư viện về repo
 
 # Lưu thư viện ngoài vào js/thu-vien/ với phiên bản cố định, để app không phụ thuộc CDN
-# và không tự đổi khi thư viện ra bản mới. Muốn nâng phiên bản: sửa 2 dòng phiên bản bên dưới,
+# và không tự đổi khi thư viện ra bản mới. Muốn nâng phiên bản: sửa các dòng phiên bản bên dưới,
 # đẩy lên; sau đó đổi tên file trong index.html và chạy kiểm thử trước khi dùng.
 on:
   push:
@@ -15,6 +15,7 @@ permissions:
 env:
   SUPABASE_JS: '2.120.0'
   XLSX: '0.20.3'
+  QRCODE: '2.0.4'
 
 jobs:
   tai:
@@ -30,11 +31,17 @@ jobs:
           npm pack -q "@supabase/supabase-js@$SUPABASE_JS"
           tar xzf "supabase-supabase-js-$SUPABASE_JS.tgz"
           cp package/dist/umd/supabase.js "$GITHUB_WORKSPACE/js/thu-vien/supabase-js-$SUPABASE_JS.js"
+          rm -rf package
+          # Vẽ mã QR trên phiếu việc in (giấy phép MIT)
+          npm pack -q "qrcode-generator@$QRCODE"
+          tar xzf "qrcode-generator-$QRCODE.tgz"
+          cp package/dist/qrcode.js "$GITHUB_WORKSPACE/js/thu-vien/qrcode-generator-$QRCODE.js"
           # SheetJS không còn đăng bản mới lên npm (npm dừng ở 0.18.5, có lỗ hổng); lấy từ trang chính thức
           curl -fsSL "https://cdn.sheetjs.com/xlsx-$XLSX/package/dist/xlsx.full.min.js" -o "$GITHUB_WORKSPACE/js/thu-vien/xlsx-$XLSX.full.min.js"
           cd "$GITHUB_WORKSPACE/js/thu-vien"
           node -e "const X=require('./xlsx-$XLSX.full.min.js'); if (X.version !== '$XLSX') throw new Error('Sai phiên bản xlsx: ' + X.version)"
           grep -q 'createClient' "supabase-js-$SUPABASE_JS.js"
+          grep -q 'createSvgTag' "qrcode-generator-$QRCODE.js"
           {
             echo "# Thư viện ngoài (phiên bản cố định)"
             echo
@@ -44,6 +51,7 @@ jobs:
             echo "| --- | --- | --- |"
             echo "| supabase-js-$SUPABASE_JS.js | npm @supabase/supabase-js@$SUPABASE_JS (dist/umd/supabase.js) | $(sha256sum supabase-js-$SUPABASE_JS.js | cut -c1-64) |"
             echo "| xlsx-$XLSX.full.min.js | https://cdn.sheetjs.com/xlsx-$XLSX/ | $(sha256sum xlsx-$XLSX.full.min.js | cut -c1-64) |"
+            echo "| qrcode-generator-$QRCODE.js | npm qrcode-generator@$QRCODE (dist/qrcode.js), giấy phép MIT | $(sha256sum qrcode-generator-$QRCODE.js | cut -c1-64) |"
           } > PHIEN-BAN.md
           cat PHIEN-BAN.md >> "$GITHUB_STEP_SUMMARY"
 
@@ -53,5 +61,5 @@ jobs:
           git config user.email "thu-vien@users.noreply.github.com"
           git add js/thu-vien
           git diff --cached --quiet && { echo "Không có gì thay đổi."; exit 0; }
-          git commit -q -m "Thư viện: supabase-js $SUPABASE_JS, xlsx $XLSX"
+          git commit -q -m "Thư viện: supabase-js $SUPABASE_JS, xlsx $XLSX, qrcode-generator $QRCODE"
           for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done

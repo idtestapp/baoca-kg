@@ -713,8 +713,8 @@ async function chiTietPhieu(id) {
       <dt>Tháng/tuần KH</dt><dd>${p.thang_kh ? `T${p.thang_kh}/${p.nam_kh || ''}` : '—'}${p.tuan_kh ? ` · tuần ${p.tuan_kh}` : ''}</dd>
       <dt>Người giao</dt><dd>${esc(tenNV(p.nguoi_giao))}</dd><dt>Thực hiện dự kiến</dt><dd>${esc(p.nguoi_thuc_hien_du_kien || '—')}</dd>
       <dt>Ghi chú</dt><dd>${esc(p.ghi_chu || '—')}</dd></dl>
-      ${laQD() ? `<div class="actions"><button class="btn nho" id="p-sua">Sửa thông tin phiếu</button>
-        ${mo ? '<button class="btn nho" id="p-them-dong">+ Thêm dòng</button><button class="btn nho do" id="p-dong">Đóng phiếu</button>' : (laQT() ? '<button class="btn nho" id="p-mo">Mở lại phiếu</button>' : '')}</div>` : ''}
+      ${laQD() || mo ? `<div class="actions">${mo ? '<button class="btn nho" id="p-in-viec">In cho người làm</button>' : ''}${laQD() ? `<button class="btn nho" id="p-sua">Sửa thông tin phiếu</button>
+        ${mo ? '<button class="btn nho" id="p-them-dong">+ Thêm dòng</button><button class="btn nho do" id="p-dong">Đóng phiếu</button>' : (laQT() ? '<button class="btn nho" id="p-mo">Mở lại phiếu</button>' : '')}` : ''}</div>` : ''}
     </div>
     ${p.dong_cong_viec.map((d) => {
       const ds = td.filter((x) => x.dong_cv_id === d.id);
@@ -779,8 +779,10 @@ async function chiTietPhieu(id) {
   $$('[data-dongd]').forEach((b) => { b.onclick = async () => {
     if (await hoi('Đóng dòng', 'Đóng dòng công việc này? Công nhân sẽ không báo ca vào dòng này được nữa.', 'Đóng dòng', true)) capNhatDong(Number(b.dataset.dongd), { trang_thai: 'dong' }, 'Đã đóng dòng');
   }; });
+  if ($('#p-in-viec')) $('#p-in-viec').onclick = (e) => chay(e.target, () => moInPhieuViec(p));
   if (laQD()) {
     $('#p-sua').onclick = () => moSuaPhieu(p);
+
     if (mo) {
       $('#p-dong').onclick = async (e) => { if (await hoi('Đóng phiếu', 'Đóng phiếu này? Không nhận thêm báo ca vào phiếu.', 'Đóng phiếu', true)) chay(e.target, async () => { await q(sb.from('phieu_giao_viec').update({ trang_thai: 'dong' }).eq('id', id)); S.dongMo = null; toast('Đã đóng phiếu'); dieuHuong(); }); };
       $('#p-them-dong').onclick = () => moThemDong(p);

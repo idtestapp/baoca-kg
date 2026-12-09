@@ -71,8 +71,9 @@ function manHinhBaoCaMoi() {
   $('#f-bc a.btn').addEventListener('click', xoaViecChoBao);
   $('#bc-ca').onchange = (e) => { $('#bc-gc').value = phutCa(S.dm.ca.find((c) => c.id === Number(e.target.value))); };
   ganTaoNhanh($('#bc-ca'), 'ca');
-  // Người vừa có vai trò duyệt vừa là công nhân, đến từ Việc được giao: chọn sẵn chính mình
-  if (duyet && layViecChoBao() && $('#bc-nv').querySelector(`option[value="${S.me.id}"]`)) { $('#bc-nv').value = S.me.id; $('#bc-nv').dispatchEvent(new Event('change')); }
+  // Đến từ Việc được giao hoặc phiếu việc in: chọn sẵn người báo ca (chính mình, hoặc người được nhập hộ khi trưởng ca quét phiếu)
+  const nvHang = layViecChoBao() ? layViecChoBao().nv || S.me.id : null;
+  if (duyet && nvHang && $('#bc-nv').querySelector(`option[value="${nvHang}"]`)) { $('#bc-nv').value = nvHang; $('#bc-nv').dispatchEvent(new Event('change')); }
   $('#f-bc').onsubmit = async (e) => {
     e.preventDefault();
     const nvId = duyet ? $('#bc-nv').value : S.me.id;
@@ -275,7 +276,7 @@ async function manHinhBaoCa(idStr) {
   // (chọn nhiều việc thì mở lần lượt: lưu hoặc bỏ qua xong, màn hình vẽ lại và mở việc tiếp theo)
   const viec = layViecChoBao();
   // Lấy ra khỏi hàng ngay khi mở: lỡ đóng hộp (bấm ra ngoài) thì không tự mở lại về sau
-  if (viec && suaDuoc && b.nhan_vien_id === S.me.id) { xoaViecChoBao(); moFormGiaCong(b, null, luuThem, viec); }
+  if (viec && suaDuoc && b.nhan_vien_id === (viec.nv || S.me.id)) { xoaViecChoBao(); moFormGiaCong(b, null, luuThem, viec); }
   else if (viec && !suaDuoc) xoaViecChoBao();
 }
 
@@ -284,10 +285,10 @@ async function manHinhBaoCa(idStr) {
 function docHangViec() {
   try { const v = JSON.parse(sessionStorage.getItem('viec-cho-bao') || 'null'); return v && v.ds && v.i < v.ds.length && Date.now() - v.luc < 10 * 60e3 ? v : null; } catch (e) { return null; }
 }
-function datHangViec(ds, i = 0) { try { sessionStorage.setItem('viec-cho-bao', JSON.stringify({ ds, i, luc: Date.now() })); } catch (e) { /* bỏ qua */ } }
-function layViecChoBao() { const h = docHangViec(); return h ? { ...h.ds[h.i], i: h.i, n: h.ds.length, ds: h.ds } : null; }
+function datHangViec(ds, i = 0, nv = null) { try { sessionStorage.setItem('viec-cho-bao', JSON.stringify({ ds, i, nv, luc: Date.now() })); } catch (e) { /* bỏ qua */ } }
+function layViecChoBao() { const h = docHangViec(); return h ? { ...h.ds[h.i], i: h.i, n: h.ds.length, ds: h.ds, nv: h.nv || null } : null; }
 // Đưa việc tiếp theo (sau việc v đang mở) vào hàng; trả về false khi đã hết
-function sangViecTiep(v) { if (!v || v.i + 1 >= v.n) { xoaViecChoBao(); return false; } datHangViec(v.ds, v.i + 1); return true; }
+function sangViecTiep(v) { if (!v || v.i + 1 >= v.n) { xoaViecChoBao(); return false; } datHangViec(v.ds, v.i + 1, v.nv); return true; }
 function xoaViecChoBao() { try { sessionStorage.removeItem('viec-cho-bao'); } catch (e) { /* bỏ qua */ } }
 
 function moSuaDau(b) {

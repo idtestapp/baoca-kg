@@ -112,12 +112,13 @@ async function manHinhViecDuocGiao() {
 /* Bấm "Báo ca việc này": nhớ việc cần báo, rồi đến báo ca còn sửa được (nháp / bị trả lại) trong số ngày được báo lùi.
    Chỉ có báo ca hôm nay → mở thẳng; không có báo ca nào sửa được → tạo báo ca mới; có nhiều → hỏi chọn.
    Màn hình báo ca tự mở hộp Thêm dòng gia công đã chọn sẵn dòng công việc và nguyên công. */
-async function baoCaViec(dsViec, nut) {
-  datHangViec(dsViec);
+async function baoCaViec(dsViec, nut, nv = S.me.id) {
+  datHangViec(dsViec, 0, nv === S.me.id ? null : nv);
   const viec = { ten: dsViec.length > 1 ? `${dsViec.length} việc đã chọn` : dsViec[0].ten };
   const hn = homNay(), lui = so(S.dm.ch.so_ngay_lui || 2);
-  const ds = (await chay(nut, () => q(sb.from('bao_ca').select('id, ngay_bao_ca, ca_id, trang_thai').eq('nhan_vien_id', S.me.id)
-    .gte('ngay_bao_ca', congNgay(hn, -lui)).order('ngay_bao_ca', { ascending: false })))) || [];
+  let truyVan = sb.from('bao_ca').select('id, ngay_bao_ca, ca_id, trang_thai').eq('nhan_vien_id', nv);
+  if (nv !== S.me.id) truyVan = truyVan.eq('nguoi_nhap_ho', S.me.id);
+  const ds = (await chay(nut, () => q(truyVan.gte('ngay_bao_ca', congNgay(hn, -lui)).order('ngay_bao_ca', { ascending: false })))) || [];
   const suaDuoc = ds.filter((b) => ['nhap', 'tra_lai'].includes(b.trang_thai));
   const homNayBC = ds.find((b) => b.ngay_bao_ca === hn);
   if (homNayBC && suaDuoc.includes(homNayBC) && suaDuoc.length === 1) { location.hash = '#/bao-ca/' + homNayBC.id; return; }

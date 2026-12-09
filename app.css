@@ -723,3 +723,48 @@ table.dang-the .thanh { min-width: 90px; }
 .hang-duyet .btn { min-height: 44px; }
 @media (max-width: 640px) { .hang-duyet { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; } .hang-duyet .btn { padding-left: 8px; padding-right: 8px; } }
 .hang-duyet { margin-bottom: 10px; }
+
+/* ---------- In phiếu việc cá nhân ---------- */
+.nhac-in { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--vien); }
+.chu-vang { color: var(--vang); } .chu-do { color: var(--do); }
+.ds-in { display: flex; flex-direction: column; max-height: 46vh; overflow-y: auto; border: 1px solid var(--vien); border-radius: 10px; margin: 8px 0; }
+.card .ds-in { max-height: none; }
+.dong-in { display: flex; gap: 10px; align-items: flex-start; padding: 9px 12px; border-bottom: 1px solid var(--vien); cursor: pointer; }
+.dong-in:last-child { border-bottom: 0; }
+.dong-in > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.dong-in input { margin-top: 3px; flex: none; }
+.dong-in.mo-di { opacity: .6; cursor: default; }
+/* Tờ in: nền trắng chữ đen như giấy; xem trước rộng bằng khổ A4 dọc */
+.pv-in { background: #fff; color: #000; font-family: Arial, Helvetica, sans-serif; width: 194mm; margin: 0 auto 18px; padding: 6mm 8mm; box-shadow: 0 4px 18px rgba(0, 0, 0, .35); }
+.pv-nguoi { min-height: 128mm; padding: 2mm 0 5mm; border-bottom: 1px dashed #777; margin-bottom: 4mm; break-inside: avoid; display: flex; flex-direction: column; }
+.pv-in.kho-1 .pv-nguoi { min-height: 270mm; border-bottom: 0; break-after: page; }
+.pv-nguoi:last-child { border-bottom: 0; }
+.pv-dau { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1.5px solid #000; padding-bottom: 4px; gap: 10px; }
+.pv-tieu { font-size: 15pt; font-weight: 700; letter-spacing: .3px; }
+.pv-phai { text-align: right; font-size: 10.5pt; }
+.nho-in { font-size: 8.5pt; color: #222; }
+.pv-ai { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 5px 0 6px; font-size: 10.5pt; }
+.pv-ai > span { white-space: nowrap; }
+.pv-bang, .pv-bang-to table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 9.5pt; }
+.pv-bang th, .pv-bang td, .pv-bang-to th, .pv-bang-to td { border: 1px solid #555; padding: 3px 4px; vertical-align: top; color: #000; background: #fff; overflow-wrap: anywhere; }
+.pv-bang th, .pv-bang-to th { background: #eee; font-weight: 700; font-size: 9pt; text-align: center; }
+.pv-bang td { height: 13mm; }
+.pv-bang .giua, .pv-bang-to .giua { text-align: center; }
+.nhan-in { border: 1px solid #000; padding: 0 3px; font-size: 7.5pt; font-weight: 700; }
+.pv-trong { font-style: italic; margin: 6px 0; }
+.pv-bo { margin-top: 5px; font-size: 9pt; border: 1px solid #000; padding: 3px 5px; }
+.pv-ghi { margin-top: 6px; font-size: 9.5pt; }
+.pv-cuoi { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; margin-top: auto; padding-top: 6px; }
+.pv-ky { display: flex; gap: 22mm; font-size: 10pt; text-align: center; }
+.pv-ky > div { padding-bottom: 12mm; }
+.pv-qr { display: flex; gap: 6px; align-items: center; text-align: left; }
+.pv-qr svg { width: 22mm; height: 22mm; display: block; }
+#vung-in .phieu-in.pv-bang-to { font-family: Arial, Helvetica, sans-serif; }
+@media print {
+  @page phieu-viec { size: A4 portrait; margin: 6mm 8mm 8mm; }
+  #vung-in .pv-in { page: phieu-viec; width: auto; margin: 0; padding: 0; box-shadow: none; }
+  @page bang-to { size: A4 landscape; margin: 7mm; }
+  #vung-in .pv-bang-to { page: bang-to; break-before: page; width: 283mm !important; max-width: none; }
+  .pv-in.kho-2 .pv-nguoi { min-height: 134mm; }
+  .pv-in.kho-1 .pv-nguoi { min-height: 0; }
+}
