@@ -1,6 +1,6 @@
 # Thư viện ngoài (phiên bản cố định)
 
-Tải bởi workflow .github/workflows/thu-vien.yml ngày 08/12/2026.
+Tải bởi workflow .github/workflows/thu-vien.yml ngày 09/12/2026.
 
 | File | Nguồn | SHA-256 |
 | --- | --- | --- |
