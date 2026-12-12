@@ -177,14 +177,14 @@ function moChiTiet(o) {
     $('#nct-gop', el).onchange = (e) => { st.gop = e.target.value; ve(); };
     const tim = $('#nct-tim', el);
     tim.oninput = () => { st.tim = tim.value; const vt = tim.selectionStart; ve(); const t2 = $('#nct-tim', el); t2.focus(); t2.setSelectionRange(vt, vt); };
-    $('#nct-excel', el).onclick = () => {
+    $('#nct-excel', el).onclick = (e) => chay(e.currentTarget, async () => {
       const sheets = [];
       if (goc.gc.length) sheets.push({ ten: 'Gia cong', rows: rowsExcel(COT_CT_GC, gc) });
       if (goc.dung.length) sheets.push({ ten: 'Dung cho', rows: rowsExcel(COT_CT_DUNG, dung) });
       if (goc.bc.length) sheets.push({ ten: 'Bao ca', rows: rowsExcel(COT_CT_BC, bc) });
       if (st.gop) sheets.unshift({ ten: 'Theo ' + CHIEU_CT[st.gop].t, rows: rowsExcel(cotNhom(st.tab), gopNhom(st.tab, ds)) });
-      taiExcel(`Chi_tiet_${boDau(o.tieu).replace(/[^\w]+/g, '_').slice(0, 40)}.xlsx`, sheets);
-    };
+      await taiExcel(`Chi_tiet_${boDau(o.tieu).replace(/[^\w]+/g, '_').slice(0, 40)}.xlsx`, sheets);
+    });
   }
   el.onclick = (e) => { if (e.target === el) dong(); };
   ve();

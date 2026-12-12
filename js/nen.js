@@ -196,6 +196,23 @@ async function q(promise) {
 }
 // Lỗi "đã chuyển màn hình" không phải lỗi thật: bỏ qua, không báo
 window.addEventListener('unhandledrejection', (e) => { if (e.reason && e.reason.daRoi) e.preventDefault(); });
+// Thư viện Excel (~330 KB nén) chỉ tải khi dùng tới: xuất Excel, tải file mẫu, đọc file Excel.
+// Đổi phiên bản thư viện thì đổi tên file ở đây (xem .github/workflows/thu-vien.yml).
+const FILE_XLSX = 'js/thu-vien/xlsx-0.20.3.full.min.js';
+let choXLSX = null;
+function napXLSX() {
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  if (!choXLSX) {
+    choXLSX = new Promise((xong, loi) => {
+      const s = document.createElement('script');
+      s.src = FILE_XLSX;
+      s.onload = () => (window.XLSX ? xong(window.XLSX) : loi(new Error('Thư viện Excel tải về bị lỗi, tải lại trang rồi thử lại')));
+      s.onerror = () => { s.remove(); loi(new Error('Không tải được thư viện Excel, kiểm tra mạng rồi thử lại')); };
+      document.head.appendChild(s);
+    }).catch((e) => { choXLSX = null; throw e; });
+  }
+  return choXLSX;
+}
 // Chạy một thao tác từ nút bấm: nút bị khóa và hiện vòng quay trong lúc chạy, bấm thêm lần nữa cũng không chạy lại
 async function chay(btn, fn) {
   if (btn) {
@@ -350,10 +367,19 @@ function nhapLyDo(tieuDe, goiY = '') {
 /* ---------- Bảng vừa khung: không phải kéo ngang ----------
    Bảng nằm trong khung .scroll mà rộng hơn khung thì chuyển sang dạng thẻ (mỗi hàng một thẻ, nhãn cột cạnh giá trị;
    màn rộng xếp nhiều thẻ một hàng). Bảng nằm trong khối 2 cột (.luoi-khoi) thì trước hết cho khối đó chiếm cả hàng.
-   Tự xét lại khi nội dung đổi (MutationObserver) và khi khung đổi bề ngang (ResizeObserver); khung có lớp khong-the thì bỏ qua. */
+   Chỉ xét lại khi nội dung bảng đổi (MutationObserver, chỉ thay đổi bên trong khung đó) hoặc khung đổi bề ngang
+   (ResizeObserver): mỗi lần xét phải dàn trang bảng hai lần, bảng dài vài trăm hàng mất vài trăm mili giây, nên không
+   xét lại khi chỗ khác trên trang đổi (thông báo, vòng quay…). Khung có lớp khong-the thì bỏ qua. */
 function vuaBang(sc) {
   const bang = [...sc.querySelectorAll(':scope > table, :scope > .khoi-sau table')];
   if (!bang.length || sc.classList.contains('khong-the')) return;
+  // Khóa = lần đổi nội dung + bề ngang khung, lấy sau khi đã đặt dạng: cùng khóa thì kết quả như lần trước
+  const khoa = () => `${sc._phienBang || 0}|${sc.clientWidth}`;
+  if (sc._khoaVua === khoa()) return;
+  datDangBang(sc, bang);
+  sc._khoaVua = khoa();
+}
+function datDangBang(sc, bang) {
   const sec = sc.closest('.luoi-khoi > section');
   bang.forEach((b) => b.classList.remove('dang-the'));
   if (sec && sec.dataset.tuRong) { sec.classList.remove('rong'); delete sec.dataset.tuRong; }
@@ -373,9 +399,23 @@ function vuaBang(sc) {
   });
 }
 (() => {
-  const roBang = new ResizeObserver((ds) => { for (const d of ds) { const w = Math.round(d.contentRect.width); if (d.target._rongVua !== w) { d.target._rongVua = w; vuaBang(d.target); } } });
-  let cho = false;
-  const xet = () => { cho = false; document.querySelectorAll('.scroll').forEach((sc) => { if (!sc._theoDoi) { sc._theoDoi = true; roBang.observe(sc); } else vuaBang(sc); }); };
-  const bd = () => new MutationObserver(() => { if (!cho) { cho = true; requestAnimationFrame(xet); } }).observe(document.body, { childList: true, subtree: true });
+  const roBang = new ResizeObserver((ds) => { for (const d of ds) vuaBang(d.target); });
+  const theoDoi = (sc) => { if (!sc._theoDoi) { sc._theoDoi = true; roBang.observe(sc); } }; // lần đầu theo dõi cũng xét một lần
+  const boTheoDoi = (sc) => { if (sc._theoDoi) { sc._theoDoi = false; roBang.unobserve(sc); } };
+  const cho = new Set(); let hen = false;
+  const xetLai = () => { hen = false; for (const sc of cho) if (sc.isConnected) vuaBang(sc); cho.clear(); };
+  const khiDoi = (ds) => {
+    for (const d of ds) {
+      const t = d.target;
+      // Khối hàng dựng dần khi cuộn (.khoi-sau) đã dựng đúng dạng của bảng đầu; chữ trong nút đổi không ảnh hưởng bề ngang bảng
+      if (!t.closest || t.closest('.khoi-sau, button')) continue;
+      for (const n of d.addedNodes) if (n.nodeType === 1) { if (n.matches('.scroll')) theoDoi(n); else if (n.firstElementChild) n.querySelectorAll('.scroll').forEach(theoDoi); }
+      for (const n of d.removedNodes) if (n.nodeType === 1 && !n.isConnected) { if (n.matches('.scroll')) boTheoDoi(n); else if (n.firstElementChild) n.querySelectorAll('.scroll').forEach(boTheoDoi); }
+      const sc = t.closest('.scroll');
+      if (sc) { sc._phienBang = (sc._phienBang || 0) + 1; cho.add(sc); }
+    }
+    if (cho.size && !hen) { hen = true; requestAnimationFrame(xetLai); }
+  };
+  const bd = () => { new MutationObserver(khiDoi).observe(document.body, { childList: true, subtree: true }); document.querySelectorAll('.scroll').forEach(theoDoi); };
   if (document.body) bd(); else document.addEventListener('DOMContentLoaded', bd);
 })();

@@ -176,6 +176,7 @@ function nhapNhanVienExcel(hoSo) {
       const f = e.target.files[0]; if (!f) return;
       e.target.value = '';
       try {
+        const XLSX = await napXLSX();
         const wb = XLSX.read(await f.arrayBuffer(), { type: 'array', cellDates: true });
         kq = docBangNhanVien(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: '' }));
         tenFile = f.name; ve();
@@ -277,6 +278,7 @@ function qtDanhMuc(el, cfg) {
   if (cfg.excel) $('#dm-file').onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
     await chay(null, async () => {
+      const XLSX = await napXLSX();
       const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
       const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: '' }).slice(1).filter((r) => String(r[0]).trim());
       const v = rows.map((r) => Object.fromEntries(cfg.cot.filter((c) => c[2] !== 'chon').map(([k], i) => [k, String(r[i] ?? '').trim()])));

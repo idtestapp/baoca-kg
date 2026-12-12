@@ -6,23 +6,29 @@
 async function moFormGiaCong(b, g, luu, chonSan = null) {
   // Dòng công việc: tìm trên máy chủ (hàng chục nghìn dòng đang mở không tải hết về máy)
   const nvBC = b.nhan_vien_id;
-  let dongs = await chay(null, () => timDongMo('', null, nvBC));
-  if (!dongs) return;
-  let tongDong = dongs.tong;
   // Phần nhập dở lần trước (nếu có) của đúng hộp này
   const khoaND = `gc:${b.id}:${g ? g.id : 'moi'}`;
   const nd = nhapDoLay(khoaND), d0 = nd ? nd.duLieu || {} : null;
   const gt = (k, mac) => (d0 && d0[k] !== undefined && d0[k] !== null ? d0[k] : mac);
-  let dongChon = g ? ((await timDongMo('', [g.dong_cv_id], nvBC))[0] || null)
-    : (d0 && d0.dong ? ((await chay(null, () => timDongMo('', [d0.dong], nvBC))) || [])[0] || null
-      : chonSan ? ((await chay(null, () => timDongMo('', [chonSan.dong], nvBC))) || [])[0] || null : null);
-  const tenBC = b.nhan_vien_id === S.me.id ? 'bạn' : tenNV(b.nhan_vien_id);
   // Dòng mới: chọn sẵn máy người này vừa dùng (dòng cuối của báo ca này, không có thì lần báo ca gần nhất)
+  const canMay = !g && !(d0 && d0.may);
+  const cuoi = canMay ? (b.bao_ca_gia_cong || []).slice().sort((x, y) => y.id - x.id)[0] : null;
+  const idChon = g ? g.dong_cv_id : d0 && d0.dong ? d0.dong : chonSan ? chonSan.dong : null;
+  // Ba lần hỏi máy chủ chạy cùng lúc: danh sách dòng mở, dòng đang sửa/chọn sẵn, máy lần báo ca gần nhất (lỗi thì bỏ qua gợi ý)
+  const kqDau = await chay(null, () => Promise.all([
+    timDongMo('', null, nvBC),
+    idChon ? timDongMo('', [idChon], nvBC) : null,
+    canMay && !cuoi ? q(sb.from('bao_ca_gia_cong').select('id, may_id, bao_ca!inner(nhan_vien_id)')
+      .eq('bao_ca.nhan_vien_id', nvBC).order('id', { ascending: false }).limit(1)).catch(() => null) : null,
+  ]));
+  if (!kqDau) return;
+  let [dongs] = kqDau;
+  let tongDong = dongs.tong;
+  let dongChon = (kqDau[1] || [])[0] || null;
+  const tenBC = b.nhan_vien_id === S.me.id ? 'bạn' : tenNV(b.nhan_vien_id);
   let mayGoiY = null;
-  if (!g && !(d0 && d0.may)) {
-    const cuoi = (b.bao_ca_gia_cong || []).slice().sort((x, y) => y.id - x.id)[0];
-    mayGoiY = cuoi ? cuoi.may_id : (((await q(sb.from('bao_ca_gia_cong').select('id, may_id, bao_ca!inner(nhan_vien_id)')
-      .eq('bao_ca.nhan_vien_id', nvBC).order('id', { ascending: false }).limit(1))) || [])[0] || {}).may_id || null;
+  if (canMay) {
+    mayGoiY = cuoi ? cuoi.may_id : ((kqDau[2] || [])[0] || {}).may_id || null;
     if (mayGoiY && !S.dm.may.some((x) => x.id === mayGoiY && x.dang_dung)) mayGoiY = null;
   }
   const hang = chonSan && chonSan.n > 1 ? chonSan : null; // đang báo lần lượt nhiều việc

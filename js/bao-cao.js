@@ -81,7 +81,8 @@ function hopNhomTo(id, mapNV) {
 }
 const laLD = (n) => n.dang_lam && n.vai_tro.includes('cong_nhan') && (!n.loai_ld || n.loai_ld === 'ld');
 
-function taiExcel(tenFile, sheets) {
+async function taiExcel(tenFile, sheets) {
+  const XLSX = await napXLSX();
   const wb = XLSX.utils.book_new();
   const daDung = new Set();
   sheets.forEach(({ ten, rows, cols }) => {
@@ -157,7 +158,7 @@ function veBang(el, cot, dong, { tong = null, rong = 'Không có dữ liệu tro
       if (hetSo > n) sau.insertAdjacentHTML('afterend', `<p class="muted small" style="padding:10px 12px">Màn hình này hiện tối đa ${fmtSo(n)}/${fmtSo(hetSo)} hàng. Dùng ô tìm, bộ lọc hoặc Tải Excel để xem phần còn lại.</p>`);
       const dung = (o) => {
         const i = Number(o.dataset.tu), j = Number(o.dataset.den);
-        o.innerHTML = `<table class="t bang-bc${j < n ? ' noi-tiep' : ''}${dangThe ? ' dang-the' : ''}" style="${kieu}">${cg}${ds.slice(i, j).map((r, k) => hang(r, i + k)).join('')}${j < n ? '' : hangTong()}</table>`;
+        o.innerHTML = `<table class="t bang-bc${j < n ? ' noi-tiep' : ''}${bang.classList.contains('dang-the') ? ' dang-the' : ''}" style="${kieu}">${cg}${ds.slice(i, j).map((r, k) => hang(r, i + k)).join('')}${j < n ? '' : hangTong()}</table>`;
         const uoc = Math.round(cao * (j - i));
         // Khối ngoài vùng nhìn được trình duyệt bỏ qua dàn trang (content-visibility) và giữ chiều cao ước tính
         o.style.containIntrinsicSize = `auto ${uoc}px`; o.style.height = ''; o.classList.add('da-dung');

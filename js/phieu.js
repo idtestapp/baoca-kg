@@ -82,14 +82,7 @@ async function danhSachPhieu() {
     hop().forEach((c) => { c.onchange = capNhat; });
     $('#bu-tat-ca').onchange = (e) => { hop().forEach((c) => { c.checked = e.target.checked; }); capNhat(); };
     const taoNhieu = (nut, ids) => chay(nut, async () => {
-      let kq;
-      try { kq = await q(sb.rpc('tao_phieu_bu_nhieu', { p_dong_ids: ids })); }
-      catch (err) {
-        // Máy chủ chưa nâng cấp (chưa có hàm tạo nhiều): tạo lần lượt từng phiếu
-        if (!/tao_phieu_bu_nhieu|PGRST202|42883/.test(`${err.code} ${err.message}`)) throw err;
-        kq = [];
-        for (const id of ids) { nut.textContent = `Đang tạo ${kq.length + 1}/${ids.length}…`; kq.push(await q(sb.rpc('tao_phieu_bu', { p_dong_id: id }))); }
-      }
+      const kq = await q(sb.rpc('tao_phieu_bu_nhieu', { p_dong_ids: ids }));
       S.dongMo = null; toast(`Đã tạo ${kq.length} phiếu bù`);
       if (kq.length === 1) location.hash = '#/phieu/' + kq[0]; else dieuHuong();
     });
@@ -307,6 +300,7 @@ function oChu(v) {
 }
 
 async function docFileExcel(f) {
+  const XLSX = await napXLSX();
   const wb = XLSX.read(await f.arrayBuffer(), { type: 'array', cellDates: true });
   // Lấy sheet đầu tiên có dòng tiêu đề hợp lệ (bỏ qua sheet danh mục nguyên công)
   for (const ten of wb.SheetNames) {
@@ -469,7 +463,8 @@ function thayNCTrongDong(dongs, cu, moi) {
   dongs.forEach((d) => { d.nguyen_cong = tachNC(d.nguyen_cong).map((t) => (boDau(t) === k ? moi : t)).join('; '); });
 }
 
-function taiFileMau() {
+async function taiFileMau() {
+  const XLSX = await napXLSX();
   const v = (o) => COT_PHIEU.map(([k]) => o[k] ?? '');
   const ws = XLSX.utils.aoa_to_sheet([COT_PHIEU.map((c) => c[1]),
     v({ nhom: 1, so_lenh_kh: '26-0304', ngay_lap: '07/12/2026', tien_do_hoan_thanh: '20/12/2026', uu_tien: 'x', thang_kh: 12, nam_kh: 2026, tuan_kh: 2, nguoi_thuc_hien_du_kien: 'Tổ tiện', ghi_chu: '',
@@ -509,7 +504,7 @@ function manHinhNhapPhieu() {
       <div class="row"><button class="btn" id="n-mau">Tải file mẫu</button>
       <label class="btn chinh">Chọn file Excel<input type="file" id="n-file" accept=".xlsx,.xls,.csv" class="hide"></label></div></div>
     <div id="n-kq"></div>`;
-  $('#n-mau').onclick = taiFileMau;
+  $('#n-mau').onclick = (e) => chay(e.currentTarget, taiFileMau);
   $('#n-file').onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
     try { kq = await docFileExcel(f); tenFile = f.name; trungLenh = null; await ve(); } catch (err) { toast('Không đọc được file: ' + thongBaoLoi(err), true); }
@@ -638,7 +633,7 @@ function manHinhPhieuMoi() {
         { nguoi: d.nguoi, sl: Number(d.sl_giao) || 0 });
     }
   };
-  $('#p-mau').onclick = taiFileMau;
+  $('#p-mau').onclick = (e) => chay(e.currentTarget, taiFileMau);
   $('#p-file').onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
     e.target.value = '';

@@ -2,7 +2,8 @@ name: Tải thư viện về repo
 
 # Lưu thư viện ngoài vào js/thu-vien/ với phiên bản cố định, để app không phụ thuộc CDN
 # và không tự đổi khi thư viện ra bản mới. Muốn nâng phiên bản: sửa các dòng phiên bản bên dưới,
-# đẩy lên; sau đó đổi tên file trong index.html và chạy kiểm thử trước khi dùng.
+# đẩy lên; sau đó đổi tên file trong index.html (supabase-js, qrcode-generator) và js/nen.js (FILE_XLSX: thư viện Excel
+# chỉ tải khi cần), rồi chạy kiểm thử trước khi dùng.
 on:
   push:
     branches: [main]
