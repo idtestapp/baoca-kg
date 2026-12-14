@@ -25,14 +25,15 @@ async function manHinhDuyet() {
     const canh = [];
     if (t.ng) canh.push(`NG ${t.ng}`);
     if (t.heSo > 3) canh.push(`hệ số đứng máy ${t.heSo.toLocaleString('vi-VN', { maximumFractionDigits: 1 })}`);
-    if (nguong && b.gio_cong_phut > nguong) canh.push('giờ công vượt ngưỡng');
+    const vuotGio = !!(nguong && b.gio_cong_phut > nguong);
+    if (vuotGio) canh.push('giờ công vượt ngưỡng');
     if (!t.dong) canh.push('không có dòng gia công');
     const dong = (b.bao_ca_gia_cong || []).map((g) => {
       const d = g.dong_cong_viec || {}, pg = d.phieu_giao_viec || {}, m = mayOf(g.may_id);
       return { so: pg.so_phieu || '', sp: [d.ten_san_pham, d.chi_tiet].filter(Boolean).join(' · '),
         chu: ocChu([pg.so_phieu, pg.so_lenh_kh, d.ten_san_pham, d.chi_tiet, m.ma_may, m.ten_may].join(' ')) };
     });
-    return { b, t, canh, n, dong,
+    return { b, t, canh, vuotGio, n, dong,
       chuNguoi: ocChu([n.ho_ten, n.ma_nv, ngayVN(b.ngay_bao_ca), tenCa(b.ca_id), b.nguoi_nhap_ho ? tenNV(b.nguoi_nhap_ho) : ''].join(' ')),
       tuNhap: b.nguoi_nhap_ho === S.me.id || b.nhan_vien_id === S.me.id };
   });
@@ -74,15 +75,16 @@ async function manHinhDuyet() {
   const theBC = (x, khop) => {
     const { b, t, canh } = x;
     const kTxt = [...new Set((khop || []).map((d) => [d.so, d.sp].filter(Boolean).join(' · ')))];
-    return `<div class="card ${canh.length ? 'line ng' : ''}"><div class="row">
-      ${x.tuNhap ? '<span class="muted small">Tự nhập hộ</span>' : `<input type="checkbox" class="chk" data-chon="${b.id}" ${chon.has(b.id) ? 'checked' : ''}>`}
-      <div class="grow click" data-mo="${b.id}" style="cursor:pointer">
+    // Tick đúng ô vuông là chọn; bấm chỗ khác trên thẻ là xem chi tiết
+    const do_ = (co, v) => co ? `<b class="so-ng">${v}</b>` : v; // số có vấn đề tô đỏ ngay trong dòng, không thêm dòng cảnh báo
+    return `<div class="card the-duyet ${canh.length ? 'line ng' : ''}" data-mo="${b.id}" ${canh.length ? `title="Cảnh báo: ${esc(canh.join(', '))}"` : ''}>
+      ${x.tuNhap ? '<span class="tu-nhap">Tự nhập hộ</span>' : `<input type="checkbox" class="chk" data-chon="${b.id}" ${chon.has(b.id) ? 'checked' : ''} aria-label="Chọn báo ca của ${esc(tenNV(b.nhan_vien_id))}">`}
+      <div class="grow">
         <div class="row sb"><b>${esc(tenNV(b.nhan_vien_id))} <span class="muted">${esc(maNV(b.nhan_vien_id))}</span></b>
         <span class="muted">${ngayVN(b.ngay_bao_ca)} · ${esc(tenCa(b.ca_id))}</span></div>
-        <div class="muted small">${t.dong} dòng · OK ${t.ok} · NG ${t.ng} · ${t.phut}/${b.gio_cong_phut} phút${t.dung ? ` · dừng ${t.dung} phút` : ''}${b.nguoi_nhap_ho ? ' · nhập hộ bởi ' + esc(tenNV(b.nguoi_nhap_ho)) : ''}</div>
+        <div class="muted small">${do_(!t.dong, `${t.dong} dòng`)} · OK ${t.ok} · ${do_(t.ng, `NG ${t.ng}`)} · ${t.phut}/${do_(x.vuotGio, b.gio_cong_phut)} phút${t.dung ? ` · dừng ${t.dung} phút` : ''}${t.heSo > 3 ? ` · ${do_(true, `hệ số đứng máy ${t.heSo.toLocaleString('vi-VN', { maximumFractionDigits: 1 })}`)}` : ''}${b.nguoi_nhap_ho ? ' · nhập hộ bởi ' + esc(tenNV(b.nguoi_nhap_ho)) : ''}</div>
         ${kTxt.length ? `<div class="small khop-tim">Khớp: ${esc(kTxt[0])}${kTxt.length > 1 ? ` <span class="muted">+${kTxt.length - 1} dòng khác</span>` : ''}</div>` : ''}
-        ${canh.length ? `<div class="small" style="color:var(--do)">⚠ ${canh.join(' · ')}</div>` : ''}
-      </div></div></div>`;
+      </div></div>`;
   };
 
   const tenGom = (x) => {
@@ -167,7 +169,8 @@ async function manHinhDuyet() {
       $$('[data-chon]').forEach((c) => { c.checked = chon.has(Number(c.dataset.chon)); });
       return capNut();
     }
-    const mo = e.target.closest('[data-mo]'); if (mo) location.hash = '#/bao-ca/' + mo.dataset.mo;
+    if (e.target.closest('[data-chon]')) return; // tick ô vuông: chỉ chọn, không mở
+    const mo = e.target.closest('[data-mo]'); if (mo) { location.hash = '#/bao-ca/' + mo.dataset.mo; return; }
   };
   $('#main').onchange = (e) => {
     const c = e.target.closest('[data-chon]');
@@ -192,10 +195,11 @@ async function manHinhDuyet() {
     $('#duyet-chon').onclick = (e) => {
       const ids = [...chon];
       if (!ids.length) return toast('Chưa chọn báo ca nào', true);
-      chay(e.target, async () => {
+      const nCanh = X.filter((x) => chon.has(x.b.id) && x.canh.length).length;
+      hoi('Duyệt báo ca', `Duyệt <b>${ids.length}</b> báo ca đã chọn?${nCanh ? ` Trong đó <b class="so-ng">${nCanh}</b> báo ca có cảnh báo (số tô đỏ).` : ''} Báo ca đã duyệt là số liệu chính thức; muốn gỡ phải nhờ quản trị hủy duyệt.`, `Duyệt ${ids.length} báo ca`).then((dy) => dy && chay(e.target, async () => {
         const n = await q(sb.rpc('duyet', { p_ids: ids }));
         toast(`Đã duyệt ${n} báo ca${n < ids.length ? ` · ${ids.length - n} báo ca đã có người khác xử lý` : ''}`); capNhatSoChoDuyet(); dieuHuong();
-      });
+      }));
     };
   }
   $$('[data-ycok]').forEach((el) => { el.onclick = (e) => { e.stopPropagation(); xuLyYeuCau(Number(el.dataset.ycok), true, el); }; });

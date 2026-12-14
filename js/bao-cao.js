@@ -103,7 +103,7 @@ async function taiExcel(tenFile, sheets) {
 const BUOC_BANG = 500, KHOI_BANG = 1000;
 const SO_SANH_CHU = new Intl.Collator('vi');
 // chon: { khoa: (r) => khóa, da: Set các khóa đã chọn, doi: () => {} } → thêm cột ô chọn đầu bảng (các hàng cùng khóa chọn cùng nhau)
-function veBang(el, cot, dong, { tong = null, rong = 'Không có dữ liệu trong kỳ.', moDong = null, chon = null } = {}) {
+function veBang(el, cot, dong, { tong = null, rong = 'Không có dữ liệu trong kỳ.', moDong = null, chon = null, lop = '' } = {}) {
   let sx = null, giam = true, hien = BUOC_BANG, ds = [];
   if (chon) {
     cot = [{ t: 'Chọn', k: '__chon', chon: true, v: (r) => (chon.da.has(chon.khoa(r)) ? 1 : 0), x: () => '',
@@ -113,7 +113,7 @@ function veBang(el, cot, dong, { tong = null, rong = 'Không có dữ liệu tro
   const nhanCot = cot.map((c) => esc(c.t));
   // Cột mã, số phiếu, ngày, máy, nút: không xuống dòng (trên máy tính), nhường chỗ gãy cho cột tên sản phẩm, nội dung
   const khongGay = (c) => c.nw || ['ngay', 'han', 'phieu', 'so_phieu', 'soPhieu', 'may', 'ma_may', 'dongNhanh'].includes(c.k);
-  const hang = (r, i) => `<tr ${moDong ? `class="dong-bam" data-i="${i}" title="Bấm để xem chi tiết"` : ''}>${cot.map((c, j) => `<td class="${c.n ? 'n' : ''}${j === 0 ? ' cot-dau' : ''}${khongGay(c) ? ' nw' : ''}" data-nhan="${nhanCot[j]}">${c.h ? c.h(r) : esc(c.n ? fmtSo(gt(c, r)) : gt(c, r))}</td>`).join('')}</tr>`;
+  const hang = (r, i) => `<tr ${moDong ? `class="dong-bam" data-i="${i}" title="Bấm để xem chi tiết"` : ''}>${cot.map((c, j) => `<td class="${c.n ? 'n' : ''}${j === 0 ? ' cot-dau' : ''}${khongGay(c) ? ' nw' : ''}" data-nhan="${nhanCot[j]}" data-k="${esc(c.k)}">${c.h ? c.h(r) : esc(c.n ? fmtSo(gt(c, r)) : gt(c, r))}</td>`).join('')}</tr>`;
   const hangTong = () => (tong && ds.length ? `<tr class="dong-tong">${cot.map((c, i) => `<td class="${c.n ? 'n' : ''}${i === 0 ? ' cot-dau' : ''}" data-nhan="${nhanCot[i]}">${i === 0 ? 'Tổng' : tong[c.k] !== undefined ? tong[c.k] : ''}</td>`).join('')}</tr>` : '');
   const ve = () => {
     ds = [...dong];
@@ -122,7 +122,7 @@ function veBang(el, cot, dong, { tong = null, rong = 'Không có dữ liệu tro
       ds.sort((a, b) => { const x = gt(c, a), y = gt(c, b); const r = c.n ? so(x) - so(y) : SO_SANH_CHU.compare(String(x ?? ''), String(y ?? '')); return giam ? -r : r; });
     }
     let n = Math.min(hien, ds.length); const dau = Math.min(n, BUOC_BANG);
-    el.innerHTML = `<div class="scroll"><table class="t bang-bc${n > dau ? ' noi-tiep' : ''}"><tr>${cot.map((c, i) => (c.chon ? `<th class="o-chon-cot"><input type="checkbox" class="chon-tat" aria-label="Chọn tất cả" title="Chọn tất cả ${fmtSo(ds.length)} hàng đang lọc"></th>`
+    el.innerHTML = `<div class="scroll"><table class="t bang-bc${lop ? ' ' + lop : ''}${n > dau ? ' noi-tiep' : ''}"><tr>${cot.map((c, i) => (c.chon ? `<th class="o-chon-cot"><input type="checkbox" class="chon-tat" aria-label="Chọn tất cả" title="Chọn tất cả ${fmtSo(ds.length)} hàng đang lọc"></th>`
       : `<th class="${c.n ? 'n' : ''}" data-sx="${i}" title="Bấm để sắp xếp">${c.t}${sx === i ? (giam ? ' ↓' : ' ↑') : ''}</th>`)).join('')}</tr>
       ${ds.slice(0, dau).map(hang).join('') || `<tr class="dong-rong"><td colspan="${cot.length}" class="muted">${rong}</td></tr>`}
       ${n > dau ? '' : hangTong()}</table>${n > dau ? '<div class="khoi-sau"></div>' : ''}</div>
@@ -158,7 +158,7 @@ function veBang(el, cot, dong, { tong = null, rong = 'Không có dữ liệu tro
       if (hetSo > n) sau.insertAdjacentHTML('afterend', `<p class="muted small" style="padding:10px 12px">Màn hình này hiện tối đa ${fmtSo(n)}/${fmtSo(hetSo)} hàng. Dùng ô tìm, bộ lọc hoặc Tải Excel để xem phần còn lại.</p>`);
       const dung = (o) => {
         const i = Number(o.dataset.tu), j = Number(o.dataset.den);
-        o.innerHTML = `<table class="t bang-bc${j < n ? ' noi-tiep' : ''}${bang.classList.contains('dang-the') ? ' dang-the' : ''}" style="${kieu}">${cg}${ds.slice(i, j).map((r, k) => hang(r, i + k)).join('')}${j < n ? '' : hangTong()}</table>`;
+        o.innerHTML = `<table class="t bang-bc${lop ? ' ' + lop : ''}${j < n ? ' noi-tiep' : ''}${bang.classList.contains('dang-the') ? ' dang-the' : ''}" style="${kieu}">${cg}${ds.slice(i, j).map((r, k) => hang(r, i + k)).join('')}${j < n ? '' : hangTong()}</table>`;
         const uoc = Math.round(cao * (j - i));
         // Khối ngoài vùng nhìn được trình duyệt bỏ qua dàn trang (content-visibility) và giữ chiều cao ước tính
         o.style.containIntrinsicSize = `auto ${uoc}px`; o.style.height = ''; o.classList.add('da-dung');
@@ -213,7 +213,7 @@ async function manHinhBaoCao(k) {
   if (!bc.quyen()) { location.hash = '#/bao-cao'; return; }
   if (bc.link) { location.hash = bc.link; return; }
   const moTa = k === 'phieu-thang' && !laDuyet() ? 'Các dòng báo ca của bạn trong tháng. Bấm vào một dòng để xem chi tiết; in theo mẫu BM-TL02 khi cần.' : bc.mo;
-  $('#main').innerHTML = `<div class="dau-trang"><div><h1>${esc(k === 'phieu-thang' && !laDuyet() ? 'Phiếu báo ca tháng của tôi' : bc.t)}</h1><p class="phu-de">${esc(moTa)}</p></div>
+  $('#main').innerHTML = `<div class="dau-trang"><div><h1>${esc(k === 'phieu-thang' && !laDuyet() ? 'Phiếu báo ca tháng của tôi' : bc.t)}</h1>${hd('bc-' + k) || huongDan(esc(moTa))}</div>
       <div class="row khong-in">${laDuyet() ? '<a class="btn" href="#/bao-cao">← Các báo cáo</a>' : ''}<button class="btn" id="bc-excel">Tải Excel</button>
       ${k === 'phieu-thang' ? '<button class="btn" id="bc-xem-in">Xem mẫu in</button><button class="btn chinh" id="bc-in">In</button>' : ''}</div></div>
     <div class="card bo-loc khong-in" id="bc-loc"></div>
@@ -239,7 +239,7 @@ async function manHinhBaoCao(k) {
 function menuBaoCao() {
   const nhom = [...new Set(BAO_CAO.map((b) => b.nhom))];
   $('#main').innerHTML = `<div class="dau-trang"><div><h1>Báo cáo</h1>
-      <p class="phu-de">Số liệu lấy từ báo ca và phiếu giao việc. Chỉ tính báo ca đã duyệt, trừ báo cáo ngày và phiếu báo ca tháng (có ghi rõ dòng chưa duyệt).</p></div></div>
+      ${hd('bao-cao')}</div></div>
     <div class="cac-nhom-bc">${nhom.map((g) => `<section><h2>${esc(g)}</h2><div class="luoi-bc">${BAO_CAO.filter((b) => b.nhom === g && b.quyen()).map((b, i) => `
       <a class="card click the-bc" href="${b.link || '#/bao-cao/' + b.k}"><span class="so-bc">${BAO_CAO.indexOf(b) + 1}</span>
         <b>${esc(b.t)}</b><span class="muted small">${esc(b.mo)}</span></a>`).join('')}</div></section>`).join('')}</div>`;
@@ -384,7 +384,7 @@ async function bcPhieuThang() {
         <div class="o-so ${chuaDuyet ? 'xau' : 'tot'}"><span>Dòng chưa duyệt</span><b>${chuaDuyet}</b></div></div>
       <p class="muted small">Bấm vào một dòng để xem báo ca ngày đó. Bấm "Xem mẫu in" để xem phiếu theo mẫu BM-TL02${duyet ? ' (mỗi người một trang A4 ngang)' : ''}, hoặc "In" để in luôn.</p>
       <div id="bc-bang"></div>`;
-    veBang($('#bc-bang'), cot, tatCa, { moDong: (r) => { location.hash = '#/bao-ca/' + r.bc; } });
+    veBang($('#bc-bang'), cot, tatCa, { lop: 'bang-thang', moDong: (r) => { location.hash = '#/bao-ca/' + r.bc; } });
     S.inPhieu = (inLuon) => moVungIn(nguoi.map(trang).join(''), `Phiếu báo ca tháng ${m}/${y}${may ? ' · máy ' + maMay(may) : ''} · ${nguoi.length} phiếu`, inLuon);
     S.xuatExcel = () => taiExcel(`Phieu_bao_ca_${L.thang}${may ? '_' + maMay(may).replace(/[^\w-]+/g, '_') : ''}.xlsx`, nguoi.map((n) => {
       const x = mapNV[n.id] || {};
@@ -540,7 +540,7 @@ async function bcTienDo() {
     { t: 'Nguyên công', k: 'nc' }, { t: 'SL giao', k: 'sl', n: true }, { t: 'OK', k: 'ok', n: true }, { t: 'NG', k: 'ng', n: true }, { t: 'Chờ duyệt', k: 'cho', n: true },
     { t: 'Còn lại', k: 'con', n: true, h: (r) => `<b>${fmtSo(r.con)}</b>` },
     { t: 'Xong', k: 'xong', n: true, v: (r) => (r.sl ? (r.ok + r.ng) / r.sl : 0), h: (r) => `${fmtPT(r.sl ? (r.ok + r.ng) / r.sl : 0)}${thanh(r.sl ? (r.ok + r.ng) / r.sl : 0)}`, x: (r) => (r.sl ? (r.ok + r.ng) / r.sl : 0) },
-    ...(qd ? [{ t: '', k: 'dongNhanh', x: () => '', v: () => '', h: (r) => `<button class="btn nho do" data-dong-nhanh="${r.did}" title="Đóng dòng công việc này (mọi nguyên công)" aria-label="Đóng dòng công việc này">Đóng</button>` }] : []),
+    ...(qd ? [{ t: '', k: 'dongNhanh', x: () => '', v: () => '', h: (r) => `<button class="btn nho nhe" data-dong-nhanh="${r.did}" title="Đóng dòng công việc này (mọi nguyên công)" aria-label="Đóng dòng công việc này">Đóng</button>` }] : []),
   ];
   const thanhChon = () => {
     const el = $('#td-chon'); if (!el) return;

@@ -213,6 +213,15 @@ function napXLSX() {
   }
   return choXLSX;
 }
+// Đoạn hướng dẫn dưới tiêu đề màn hình: thu gọn thành nút "Hướng dẫn", ai cần thì bấm để xem (html đã esc)
+// Nội dung để trong <template>, chỉ đưa vào trang khi mở lần đầu (trang nhẹ, không lẫn chữ nút trong hướng dẫn với nút thật)
+function huongDan(html) { return `<details class="huong-dan"><summary>Hướng dẫn</summary><template>${html}</template><div class="phu-de hd"></div></details>`; }
+document.addEventListener('toggle', (e) => {
+  const d = e.target;
+  if (!d.open || !d.classList?.contains('huong-dan')) return;
+  const tp = d.querySelector(':scope > template'), o = d.querySelector(':scope > .hd');
+  if (tp && o && !o.childElementCount) o.append(tp.content.cloneNode(true));
+}, true);
 // Chạy một thao tác từ nút bấm: nút bị khóa và hiện vòng quay trong lúc chạy, bấm thêm lần nữa cũng không chạy lại
 async function chay(btn, fn) {
   if (btn) {

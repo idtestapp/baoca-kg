@@ -13,6 +13,61 @@ function tongBaoCa(b) {
   return { ok, ng, phut, dung, dong: g.length, heSo: b.gio_cong_phut ? phut / b.gio_cong_phut : 0 };
 }
 
+/* ---- Báo ca bị người khác sửa sau khi gửi: báo cho công nhân (hàm SQL file 25) ---- */
+const KHOA_XEM_SUA = 'bc-da-xem-sua';
+function daXemSuaDoc() { try { return JSON.parse(localStorage.getItem(KHOA_XEM_SUA) || '{}'); } catch (e) { return {}; } }
+function ghiDaXemSua(id, luc) {
+  try {
+    const m = daXemSuaDoc(); m[id] = luc;
+    const ks = Object.keys(m); ks.slice(0, Math.max(0, ks.length - 300)).forEach((k) => delete m[k]);
+    localStorage.setItem(KHOA_XEM_SUA, JSON.stringify(m));
+  } catch (e) { /* bỏ qua */ }
+}
+// Báo ca của tôi (62 ngày gần đây) có người khác sửa: [{ bao_ca_id, lan_cuoi, so_lan }]
+async function baoCaBiSua() { try { const { data, error } = await sb.rpc('bao_ca_bi_sua'); return error ? [] : (data || []); } catch (e) { return []; } }
+const laSuaMoi = (x, xem) => !xem[x.bao_ca_id] || xem[x.bao_ca_id] < x.lan_cuoi;
+async function capNhatSoBiSua() {
+  if (!S.me || laDuyet() || !coVai('cong_nhan')) return;
+  const ds = await baoCaBiSua(), xem = daXemSuaDoc(), n = ds.filter((x) => laSuaMoi(x, xem)).length;
+  const el = $('#nav a[data-h="#/bao-ca"] .dem');
+  if (el) { el.textContent = n || ''; el.classList.toggle('hide', !n); el.title = n ? `${n} báo ca vừa được sửa` : ''; }
+}
+async function lichSuSua(id) { try { const { data, error } = await sb.rpc('lich_su_sua_bao_ca', { p_bao_ca: id }); return error ? [] : (data || []); } catch (e) { return []; } }
+// Khung "Báo ca đã được sửa": mỗi lần sửa (cùng người, cùng lúc) một mục; số cũ gạch đỏ → số mới
+function theLichSuSua(ls, dongMap) {
+  const BO = new Set(['id', 'bao_ca_id', 'trang_thai', 'nguoi_duyet', 'thoi_diem_duyet', 'thoi_diem_gui', 'thoi_diem_nhap', 'ly_do_tra_lai', 'nhan_vien_id']);
+  const nhan = (r) => {
+    const g = r.gia_tri_moi || r.gia_tri_cu || {};
+    if (r.bang === 'bao_ca_gia_cong') return `${esc(dongMap[g.dong_cv_id]?.chi_tiet || 'Dòng gia công')} · ${esc(tenNC(g.nguyen_cong_id))}`;
+    if (r.bang === 'bao_ca_dung') return `${g.loai === 'dung_may' ? 'Dừng máy' : 'Chờ việc'}${g.ly_do_id ? ': ' + esc(tenLD(g.ly_do_id)) : ''}`;
+    return 'Báo ca';
+  };
+  const doi = (r) => {
+    const cu = r.gia_tri_cu || {}, moi = r.gia_tri_moi || {};
+    if (r.hanh_dong === 'DELETE') return `Xóa ${r.bang === 'bao_ca' ? 'báo ca' : 'dòng'} ${nhan(r)}`;
+    if (r.hanh_dong === 'INSERT') {
+      const so = r.bang === 'bao_ca_gia_cong' ? `OK ${moi.sl_ok}, NG ${moi.sl_ng}, ${moi.phut_may} phút` : r.bang === 'bao_ca_dung' ? `${moi.phut} phút` : '';
+      return `Thêm dòng ${nhan(r)}${so ? ': ' + so : ''}`;
+    }
+    const ks = Object.keys(moi).filter((k) => !BO.has(k) && JSON.stringify(moi[k]) !== JSON.stringify(cu[k]));
+    if (!ks.length) return '';
+    return `<span class="muted">${nhan(r)}:</span> ${ks.map((k) => `${esc(NK_TRUONG[k] || k)} <s>${nkGiaTri(k, cu[k], r.bang)}</s> → <b class="gt-moi">${nkGiaTri(k, moi[k], r.bang)}</b>`).join(', ')}`;
+  };
+  const lan = [];
+  for (const r of ls) {
+    const k = r.thoi_diem + '|' + r.nguoi, d = doi(r);
+    if (!d) continue;
+    let g = lan.find((x) => x.k === k);
+    if (!g) lan.push(g = { k, r, ds: [], ly: new Set() });
+    g.ds.push(d); if (r.ly_do) g.ly.add(r.ly_do);
+  }
+  if (!lan.length) return '';
+  return `<div class="card the-da-sua"><h3>Báo ca đã được sửa</h3>${lan.map((g) => `<div class="lan-sua">
+    <div class="row sb"><b>${esc(tenNV(g.r.nguoi))} <span class="muted">${esc(maNV(g.r.nguoi))}</span></b><span class="muted small">${gioVN(g.r.thoi_diem)}</span></div>
+    <ul>${g.ds.map((d) => `<li>${d}</li>`).join('')}</ul>
+    ${g.ly.size ? `<div class="small">Lý do: ${esc([...g.ly].join('; '))}</div>` : ''}</div>`).join('')}</div>`;
+}
+
 async function danhSachBaoCa() {
   const duyet = laDuyet();
   const tu = congNgay(homNay(), duyet ? -7 : -45);
@@ -20,6 +75,7 @@ async function danhSachBaoCa() {
     const x = sb.from('bao_ca').select('*, bao_ca_gia_cong(sl_ok, sl_ng, phut_may), bao_ca_dung(phut)').gte('ngay_bao_ca', tu);
     return duyet ? x : x.eq('nhan_vien_id', S.me.id);
   }, { giam: true, sapXep: (a, b) => -theoNgayId(a, b) });
+  const biSua = duyet ? {} : Object.fromEntries((await baoCaBiSua()).map((x) => [x.bao_ca_id, x])), xemSua = daXemSuaDoc();
   $('#main').innerHTML = `
     <div class="row sb"><h1>${duyet ? 'Báo ca 7 ngày gần đây' : 'Báo ca của tôi'}</h1>
       <div class="row"><a class="btn" href="#/bao-cao/phieu-thang">In phiếu tháng</a><a class="btn chinh" href="#/bao-ca/moi">${duyet ? '+ Nhập hộ' : '+ Báo ca mới'}</a></div></div>
@@ -33,9 +89,9 @@ async function danhSachBaoCa() {
       .map((b) => {
         const t = tongBaoCa(b);
         return `<div class="card click" data-id="${b.id}">
-          <div class="row sb"><b>${ngayVN(b.ngay_bao_ca)} · ${esc(tenCa(b.ca_id))}</b><span>${coNhapDo.has(b.id) ? '<span class="badge nhap-do">Có phần nhập dở</span> ' : ''}${badge(b.trang_thai)}</span></div>
+          <div class="row sb"><b>${ngayVN(b.ngay_bao_ca)} · ${esc(tenCa(b.ca_id))}</b><span>${coNhapDo.has(b.id) ? '<span class="badge nhap-do">Có phần nhập dở</span> ' : ''}${biSua[b.id] ? (laSuaMoi(biSua[b.id], xemSua) ? '<span class="badge da-sua moi">Vừa được sửa</span> ' : '<span class="badge da-sua">Đã sửa</span> ') : ''}${badge(b.trang_thai)}</span></div>
           ${duyet ? `<div>${esc(tenNV(b.nhan_vien_id))} <span class="muted">${esc(maNV(b.nhan_vien_id))}</span></div>` : ''}
-          <div class="muted">${t.dong} dòng · OK ${fmtSo(t.ok)} · NG ${fmtSo(t.ng)} · ${fmtSo(t.phut)} phút máy / ${fmtSo(b.gio_cong_phut)} phút công
+          <div class="muted">${t.dong} dòng · OK ${fmtSo(t.ok)} · ${t.ng ? `<b class="so-ng">NG ${fmtSo(t.ng)}</b>` : 'NG 0'} · ${fmtSo(t.phut)} phút máy / ${fmtSo(b.gio_cong_phut)} phút công
           ${b.nguoi_nhap_ho ? ' · nhập hộ' : ''}</div>
           ${b.trang_thai === 'tra_lai' ? `<div class="loi small">Bị trả lại: ${esc(b.ly_do_tra_lai)}</div>` : ''}
         </div>`;
@@ -116,7 +172,7 @@ async function manHinhBaoCa(idStr) {
   const id = Number(idStr);
   const b = await q(sb.from('bao_ca').select('*, bao_ca_gia_cong(*), bao_ca_dung(*)').eq('id', id).maybeSingle());
   if (!b) { $('#main').innerHTML = '<div class="loi">Không tìm thấy báo ca hoặc bạn không có quyền xem.</div>'; return; }
-  const yc = await q(sb.from('yeu_cau_sua').select('*').eq('bao_ca_id', id).order('id', { ascending: false }));
+  const [yc, ls] = await Promise.all([q(sb.from('yeu_cau_sua').select('*').eq('bao_ca_id', id).order('id', { ascending: false })), lichSuSua(id)]);
   const dongIds = [...new Set(b.bao_ca_gia_cong.map((g) => g.dong_cv_id))];
   const dongs = await taiDong(dongIds);
   const dongMap = Object.fromEntries(dongs.map((d) => [d.id, d]));
@@ -124,6 +180,7 @@ async function manHinhBaoCa(idStr) {
   const suaDuoc = laChu && ['nhap', 'tra_lai'].includes(b.trang_thai);
   const duyetDuoc = laDuyet() && b.trang_thai === 'cho_duyet' && b.nguoi_nhap_ho !== S.me.id && b.nhan_vien_id !== S.me.id;
   const ycCho = yc.find((y) => y.trang_thai === 'cho');
+  if (b.nhan_vien_id === S.me.id && ls.length) { ghiDaXemSua(id, ls.reduce((m, r) => (r.thoi_diem > m ? r.thoi_diem : m), '')); capNhatSoBiSua(); }
   const t = tongBaoCa(b);
   const ca = S.dm.ca.find((c) => c.id === b.ca_id);
 
@@ -162,6 +219,7 @@ async function manHinhBaoCa(idStr) {
     ${b.trang_thai === 'tra_lai' ? `<div class="loi">Bị trả lại: ${esc(b.ly_do_tra_lai)}</div>` : ''}
     ${suaDuoc ? '<div class="actions"><button class="btn nho" id="sua-dau">Sửa ngày, ca, giờ công</button></div>' : ''}
     </div>
+    ${theLichSuSua(ls, dongMap)}
     <div class="card"><div class="tong"><span>OK <b>${fmtSo(t.ok)}</b></span><span>NG <b>${fmtSo(t.ng)}</b></span>
       <span>Phút máy <b>${fmtSo(t.phut)}</b></span><span>Giờ công <b>${fmtSo(b.gio_cong_phut)}</b></span>
       <span>Hệ số đứng máy <b>${t.heSo.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b></span>${t.dung ? `<span>Dừng/chờ (phút) <b>${fmtSo(t.dung)}</b></span>` : ''}</div></div>
@@ -173,20 +231,23 @@ async function manHinhBaoCa(idStr) {
     ${dongDung ? `<div class="luoi-the">${dongDung}</div>` : '<div class="muted small" style="margin-bottom:8px">Không có.</div>'}
     ${suaDuoc ? '<button class="btn full" id="them-dung">+ Thêm dừng máy / chờ việc</button>' : ''}
     <div class="actions" id="nut-bc"></div>
+    ${suaDuoc ? '<div class="thanh-duoi chi-dt" id="thanh-bc"><button class="btn" data-bam="#them-gc">+ Thêm dòng</button><button class="btn chinh" data-bam="#nut-bc .nut-gui">Gửi duyệt</button></div>' : ''}
     ${yc.length ? `<h2>Yêu cầu sửa</h2>${yc.map((y) => theYeuCau(y, b, dongMap)).join('')}` : ''}
     <div class="actions"><a class="btn" href="#/bao-ca">← Danh sách</a></div>
     </div></div>`;
 
   const nut = $('#nut-bc');
+  // Điện thoại: thanh dính đáy (Thêm dòng, Gửi duyệt) bấm hộ nút tương ứng trong trang
+  if ($('#thanh-bc')) $('#thanh-bc').onclick = (e) => { const b = e.target.closest('[data-bam]'); if (b) $(b.dataset.bam)?.click(); };
   const them = (html, fn) => { const el = document.createElement('span'); el.innerHTML = html; const btn = el.firstElementChild; btn.onclick = () => fn(btn); nut.appendChild(btn); };
   if (suaDuoc) {
-    them('<button class="btn chinh">Gửi duyệt</button>', async (btn) => {
+    them('<button class="btn chinh nut-gui">Gửi duyệt</button>', async (btn) => {
       const conDo = nhapDoCuaBaoCa(id).filter((x) => x.loai !== 'sua');
       if (conDo.length && !(await hoi('Còn phần nhập dở chưa lưu', `Báo ca này còn ${conDo.length} phần nhập dở chưa lưu (${esc(conDo.map((x) => x.moTa).join(", "))}). Gửi duyệt thì phần đó bị bỏ. Vẫn gửi?`, 'Vẫn gửi duyệt'))) return;
       await chay(btn, async () => { await q(sb.rpc('gui_duyet', { p_id: id })); conDo.forEach((x) => nhapDoXoa(x.khoa)); toast('Đã gửi duyệt'); dieuHuong(); });
     });
     if (b.trang_thai === 'nhap') them('<button class="btn do">Xóa báo ca</button>', async (btn) => {
-      if (!(await hoi('Xóa báo ca', 'Xóa báo ca nháp này và mọi dòng trong đó?', 'Xóa', true))) return;
+      if (!(await hoi('Xóa báo ca', `Xóa báo ca nháp ngày <b>${ngayVN(b.ngay_bao_ca)}</b> và mọi dòng trong đó? Không khôi phục được.`, 'Xóa báo ca', true))) return;
       await chay(btn, async () => { await q(sb.from('bao_ca').delete().eq('id', id)); toast('Đã xóa'); location.hash = '#/bao-ca'; });
     });
   }
@@ -241,10 +302,11 @@ async function manHinhBaoCa(idStr) {
         const g = b.bao_ca_gia_cong.find((z) => z.id === Number(s.dataset.suaGc));
         moFormGiaCong(b, g, luuSua(g));
       }
-      if (x && await hoi('Xóa dòng', 'Xóa dòng gia công này?', 'Xóa', true)) {
+      const gx = x && b.bao_ca_gia_cong.find((z) => z.id === Number(x.dataset.xoaGc));
+      if (x && await hoi('Xóa dòng', `Xóa dòng gia công <b>${esc(dongMap[gx?.dong_cv_id]?.chi_tiet || '')} · ${esc(tenNC(gx?.nguyen_cong_id))}</b> (OK ${gx?.sl_ok ?? 0}, NG ${gx?.sl_ng ?? 0})?`, 'Xóa dòng', true)) {
         await chay(x, async () => { await q(sb.from('bao_ca_gia_cong').delete().eq('id', Number(x.dataset.xoaGc))); dieuHuong(); });
       }
-      if (xd && await hoi('Xóa', 'Xóa dòng dừng máy / chờ việc này?', 'Xóa', true)) {
+      if (xd && await hoi('Xóa dòng', 'Xóa dòng dừng máy / chờ việc này?', 'Xóa dòng', true)) {
         await chay(xd, async () => { await q(sb.from('bao_ca_dung').delete().eq('id', Number(xd.dataset.xoaDung))); dieuHuong(); });
       }
     };

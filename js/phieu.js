@@ -500,7 +500,7 @@ function manHinhNhapPhieu() {
   S.nhapTam = null;
   let tenFile = kq?.tenFile || '';
   $('#main').innerHTML = `<div class="dau-trang"><div><h1>Nhập phiếu giao việc từ Excel</h1>
-      <p class="phu-de">Một file có thể chứa nhiều phiếu. Kiểm tra lại trước khi tạo; chỉ khi bấm "Tạo phiếu" dữ liệu mới được lưu.</p></div>
+      ${hd('phieu-nhap')}</div>
       <div class="row"><button class="btn" id="n-mau">Tải file mẫu</button>
       <label class="btn chinh">Chọn file Excel<input type="file" id="n-file" accept=".xlsx,.xls,.csv" class="hide"></label></div></div>
     <div id="n-kq"></div>`;
@@ -581,7 +581,7 @@ function manHinhPhieuMoi() {
   const [y, m] = hn.split('-').map(Number);
   let dong = [{ stt: 1 }];
   $('#main').innerHTML = `<div class="dau-trang"><div><h1>Phiếu giao việc mới</h1>
-      <p class="phu-de">Nhập tay hoặc lấy từ Excel. File có nhiều phiếu thì dùng "Nhập nhiều phiếu".</p></div>
+      ${hd('phieu-moi')}</div>
       <a class="btn" href="#/phieu/nhap">Nhập nhiều phiếu từ Excel</a></div>
     <div class="card"><div class="grid3">
       <label class="f"><span>KH lệnh</span><input type="text" id="p-lenh" placeholder="vd 26-0304"></label>
@@ -719,11 +719,11 @@ async function chiTietPhieu(id) {
       return `<div class="card"><div class="row sb"><div><b>${d.stt}. ${esc(d.chi_tiet)}</b> ${badge(d.trang_thai)}${d.dong_goc_id ? ' <span class="badge">Bù NG</span>' : ''}
         <div class="muted small">${esc(d.ten_san_pham)} · ${esc([d.dvt, d.vat_lieu, d.quy_cach, d.dang_vt, d.noi_cap, d.ngay_cap].filter(Boolean).join(' · '))}</div></div>
         <div class="right"><b>Giao ${d.sl_giao}</b></div></div>
-        ${ds.length ? `<div class="scroll" style="margin-top:8px"><table class="t"><tr><th>Nguyên công</th><th>Người làm</th><th class="n">OK</th><th class="n">NG</th><th class="n">Chờ duyệt</th><th class="n">Còn</th><th class="n">Phút TT</th><th class="n">T/G ĐM</th><th>Tiến độ</th></tr>
+        ${ds.length ? `<div class="scroll khong-the" style="margin-top:8px"><table class="t bang-nc"><tr><th>Nguyên công</th><th>Người làm</th><th class="n">OK</th><th class="n">NG</th><th class="n">Chờ duyệt</th><th class="n">Còn</th><th class="n">Phút TT</th><th class="n">T/G ĐM</th><th>Tiến độ</th></tr>
           ${ds.map((x) => `<tr><td>${esc(tenNC(x.nguyen_cong_id))}</td>
           <td>${pvCua(d.id, x.nguyen_cong_id).length ? `<span class="nl-nhan">${nhanNguoi(pvCua(d.id, x.nguyen_cong_id).map((z) => ({ nv: z.nhan_vien_id, sl: z.sl_giao })))}</span>` : '<span class="muted small">Ai cũng làm được</span>'}</td>
-          <td class="n">${x.ok_duyet}</td><td class="n">${x.ng_duyet}</td><td class="n">${x.dang_cho}</td>
-          <td class="n">${x.con_lai}</td><td class="n">${x.phut_thuc_te}</td><td class="n">${tgMap[x.nguyen_cong_id] ?? '—'}</td>
+          <td class="n" data-nhan="OK">${x.ok_duyet}</td><td class="n" data-nhan="NG">${x.ng_duyet}</td><td class="n" data-nhan="Chờ">${x.dang_cho}</td>
+          <td class="n" data-nhan="Còn">${x.con_lai}</td><td class="n" data-nhan="Phút TT">${x.phut_thuc_te}</td><td class="n" data-nhan="Phút ĐM">${tgMap[x.nguyen_cong_id] ?? '—'}</td>
           <td><div class="prog"><i style="width:${Math.min(100, Math.round((x.ok_duyet + x.ng_duyet) / x.sl_giao * 100))}%"></i></div></td></tr>`).join('')}</table></div>`
           : '<div class="muted small" style="margin-top:6px">Chưa có nguyên công và chưa có báo ca.</div>'}
         ${!coDs ? '<div class="muted small">Dòng không có danh sách nguyên công: công nhân chọn từ danh mục chung, quản đốc bấm Hoàn tất khi xong.</div>' : ''}
@@ -733,7 +733,7 @@ async function chiTietPhieu(id) {
           ${laQD() ? `<button class="btn nho" data-sl="${d.id}">Sửa SL giao</button>
             ${!coDs && d.trang_thai === 'dang_lam' ? `<button class="btn nho" data-ht="${d.id}">Hoàn tất</button>` : ''}
             ${!coDs && d.trang_thai === 'hoan_tat' ? `<button class="btn nho" data-mlai="${d.id}">Mở lại</button>` : ''}
-            <button class="btn nho do" data-dongd="${d.id}">Đóng dòng</button>` : ''}</div>` : ''}
+            <button class="btn nho do" data-dongd="${d.id}" data-ten="${esc(d.chi_tiet || d.ten_san_pham || '')}">Đóng dòng</button>` : ''}</div>` : ''}
         ${mo && d.trang_thai === 'dong' && laQD() ? `<div class="actions"><button class="btn nho" data-mold="${d.id}">Mở lại dòng</button></div>` : ''}
       </div>`;
     }).join('')}
@@ -772,14 +772,14 @@ async function chiTietPhieu(id) {
     chay(b, async () => { await q(sb.rpc('mo_lai_dong', { p_dong_id: Number(b.dataset.mold), p_ly_do: ld })); S.dongMo = null; toast('Đã mở lại dòng'); dieuHuong(); });
   }; });
   $$('[data-dongd]').forEach((b) => { b.onclick = async () => {
-    if (await hoi('Đóng dòng', 'Đóng dòng công việc này? Công nhân sẽ không báo ca vào dòng này được nữa.', 'Đóng dòng', true)) capNhatDong(Number(b.dataset.dongd), { trang_thai: 'dong' }, 'Đã đóng dòng');
+    if (await hoi('Đóng dòng', `Đóng dòng <b>${esc(b.dataset.ten || 'công việc này')}</b>? Công nhân sẽ không báo ca vào dòng này được nữa. Số đã báo ca vẫn giữ nguyên; quản đốc mở lại được (phải ghi lý do).`, 'Đóng dòng', true)) capNhatDong(Number(b.dataset.dongd), { trang_thai: 'dong' }, 'Đã đóng dòng');
   }; });
   if ($('#p-in-viec')) $('#p-in-viec').onclick = (e) => chay(e.target, () => moInPhieuViec(p));
   if (laQD()) {
     $('#p-sua').onclick = () => moSuaPhieu(p);
 
     if (mo) {
-      $('#p-dong').onclick = async (e) => { if (await hoi('Đóng phiếu', 'Đóng phiếu này? Không nhận thêm báo ca vào phiếu.', 'Đóng phiếu', true)) chay(e.target, async () => { await q(sb.from('phieu_giao_viec').update({ trang_thai: 'dong' }).eq('id', id)); S.dongMo = null; toast('Đã đóng phiếu'); dieuHuong(); }); };
+      $('#p-dong').onclick = async (e) => { if (await hoi('Đóng phiếu', `Đóng phiếu <b>${esc(p.so_phieu)}</b>? Công nhân sẽ không báo ca vào phiếu này được nữa. Chỉ quản trị mở lại được, phải ghi lý do.`, 'Đóng phiếu', true)) chay(e.target, async () => { await q(sb.from('phieu_giao_viec').update({ trang_thai: 'dong' }).eq('id', id)); S.dongMo = null; toast('Đã đóng phiếu'); dieuHuong(); }); };
       $('#p-them-dong').onclick = () => moThemDong(p);
     } else if (laQT()) {
       $('#p-mo').onclick = async (e) => { const ld = await nhapLyDo('Mở lại phiếu'); if (ld) chay(e.target, async () => { await q(sb.from('phieu_giao_viec').update({ trang_thai: 'mo', ghi_chu: [p.ghi_chu, 'Mở lại: ' + ld].filter(Boolean).join(' | ') }).eq('id', id)); S.dongMo = null; toast('Đã mở lại'); dieuHuong(); }); };

@@ -34,7 +34,7 @@ async function moFormGiaCong(b, g, luu, chonSan = null) {
   const hang = chonSan && chonSan.n > 1 ? chonSan : null; // đang báo lần lượt nhiều việc
   const cuoiHang = !hang || chonSan.i + 1 >= chonSan.n;
   let tienDo = [];
-  const nhanDong = (d) => `${d.phieu_giao_viec?.uu_tien === 'khan_cap' ? '🔴 ' : ''}${d.chi_tiet} — ${d.ten_san_pham}`;
+  const nhanDong = (d) => `${d.chi_tiet} — ${d.ten_san_pham}`;
   moModal(`<h3>${g ? 'Sửa dòng gia công' : 'Thêm dòng gia công'}${hang ? ` <span class="muted small">· việc ${chonSan.i + 1}/${chonSan.n}</span>` : ''}</h3>${tinNhapDo(nd)}
     <label class="f"><span>Dòng công việc</span>
       <input type="search" id="gc-tim" placeholder="Gõ tên chi tiết, sản phẩm, số phiếu, KH lệnh…" ${g ? 'disabled' : ''} class="${chonSan && dongChon ? 'hide' : ''}">
@@ -54,7 +54,7 @@ async function moFormGiaCong(b, g, luu, chonSan = null) {
     <div class="actions"><button class="btn chinh" id="gc-luu">${hang && !cuoiHang ? `Lưu, sang việc tiếp (${chonSan.i + 2}/${chonSan.n})` : 'Lưu'}</button>
       ${hang ? `<button class="btn" id="gc-bo-qua">${cuoiHang ? 'Bỏ qua việc này' : 'Bỏ qua, sang việc tiếp'}</button>` : ''}<button class="btn" id="gc-huy">${hang ? 'Dừng' : 'Hủy'}</button></div>`, (m) => {
     const veDs = () => {
-      $('#gc-ds', m).innerHTML = dongs.map((d) => `<div data-d="${d.id}" class="${dongChon && dongChon.id === d.id ? 'on' : ''}">${esc(nhanDong(d))}${d.duoc_giao ? ' <span class="badge hoan_tat">được giao</span>' : ''}${d.cua_toi ? ' <span class="badge nhap">vừa làm</span>' : ''}
+      $('#gc-ds', m).innerHTML = dongs.map((d) => `<div data-d="${d.id}" class="${dongChon && dongChon.id === d.id ? 'on' : ''}">${d.phieu_giao_viec?.uu_tien === 'khan_cap' ? '<span class="badge khan_cap">Khẩn</span> ' : ''}${esc(nhanDong(d))}${d.duoc_giao ? ' <span class="badge hoan_tat">được giao</span>' : ''}${d.cua_toi ? ' <span class="badge nhap">vừa làm</span>' : ''}
           <small>${esc(d.phieu_giao_viec.so_phieu)}${d.phieu_giao_viec.so_lenh_kh ? ' · KH ' + esc(d.phieu_giao_viec.so_lenh_kh) : ''} · giao ${d.sl_giao}</small></div>`).join('')
         || '<div class="muted">Không có dòng công việc đang mở phù hợp.</div>';
       if (tongDong > dongs.length) $('#gc-ds', m).insertAdjacentHTML('beforeend', `<div class="muted small">Đang hiện ${dongs.length}/${fmtSo(tongDong)} dòng phù hợp — gõ thêm số phiếu, KH lệnh, tên chi tiết để thu hẹp.</div>`);
@@ -300,6 +300,7 @@ function theYeuCau(y, b, dongMap) {
 async function xuLyYeuCau(id, chapNhan, btn) {
   let ld = null;
   if (!chapNhan) { ld = await nhapLyDo('Từ chối yêu cầu sửa'); if (!ld) return; }
+  else if (!(await hoi('Chấp nhận yêu cầu sửa', `Chấp nhận yêu cầu sửa <b>#${id}</b>? Báo ca đã duyệt sẽ được sửa ngay theo số mới (màu xanh) trong yêu cầu, và công nhân được báo là báo ca đã được sửa.`, 'Chấp nhận'))) return;
   await chay(btn, async () => {
     await q(sb.rpc('xu_ly_yeu_cau_sua', { p_id: id, p_chap_nhan: chapNhan, p_ly_do: ld }));
     toast(chapNhan ? 'Đã chấp nhận, báo ca đã được sửa' : 'Đã từ chối');

@@ -7,7 +7,9 @@
 async function manHinhQuanTri(tab) {
   const tabs = [['cau-hinh', 'Cấu hình'], ['nhan-vien', 'Nhân viên'], ['nhom', 'Nhóm'], ['to', 'Tổ'], ['may', 'Máy móc'], ['ca', 'Ca làm việc'], ['nguyen-cong', 'Nguyên công'], ['loi', 'Nguyên nhân lỗi'], ['ly-do', 'Lý do dừng'], ['chot-ky', 'Chốt kỳ'], ['nhat-ky', 'Nhật ký sửa'], ['loi-app', 'Lỗi app']];
   await taiDanhMuc();
-  $('#main').innerHTML = `<h1>Quản trị</h1><div class="tabs">${tabs.map(([k, t]) => `<a href="#/quan-tri/${k}" class="${tab === k ? 'on' : ''}">${t}</a>`).join('')}</div><div id="qt"></div>`;
+  $('#main').innerHTML = `<h1>Quản trị</h1><div class="tabs tabs-qt">${tabs.map(([k, t]) => `<a href="#/quan-tri/${k}" class="${tab === k ? 'on' : ''}">${t}</a>`).join('')}</div>
+    <label class="f chon-muc-qt"><span>Mục quản trị</span><select id="qt-muc">${tabs.map(([k, t]) => `<option value="${k}" ${tab === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label><div id="qt"></div>`;
+  $('#qt-muc').onchange = (e) => { location.hash = '#/quan-tri/' + e.target.value; };
   const f = { 'nhan-vien': qtNhanVien, nhom: qtNhom, to: qtTo, loi: qtLoi, may: qtMay, ca: qtCa, 'nguyen-cong': qtNguyenCong, 'ly-do': qtLyDo, 'cau-hinh': qtCauHinh, 'chot-ky': qtChotKy, 'nhat-ky': qtNhatKy, 'loi-app': qtLoiApp }[tab];
   if (f) await f($('#qt'));
 }
@@ -25,7 +27,7 @@ async function qtNhanVien(el) {
   const hoSo = Object.fromEntries((await q(sb.from('nhan_vien_ho_so').select('*'))).map((h) => [h.nhan_vien_id, h]));
   el.innerHTML = `<div class="row sb"><input type="search" id="nv-tim" class="grow" placeholder="Tìm mã, tên, nhóm…">
       <div class="row"><button class="btn" id="nv-excel">Nhập từ Excel</button><button class="btn chinh" id="nv-them">+ Nhân viên</button></div></div>
-    <div class="scroll" style="margin-top:10px"><table class="t" id="nv-bang"></table></div>`;
+    <div class="scroll khong-the" style="margin-top:10px"><table class="t bang-nv" id="nv-bang"></table></div>`;
   const ve = (l = '') => {
     l = boDau(l);
     $('#nv-bang').innerHTML = '<tr><th>Mã NV</th><th>Họ tên</th><th>Loại</th><th>Nhóm</th><th>Tổ</th><th class="n">HS</th><th>Vai trò</th><th>Trạng thái</th><th></th></tr>'
@@ -298,7 +300,7 @@ const qtLyDo = (el) => qtDanhMuc(el, { dm: 'ld', bang: 'ly_do_dung', ten: 'lý d
 
 function qtCauHinh(el) {
   const ch = S.dm.ch;
-  el.innerHTML = `<div class="card">
+  el.innerHTML = `<div class="card cau-hinh">
     <label class="f"><span>Số ngày công nhân được báo lùi</span><input type="number" id="ch-lui" min="0" value="${ch.so_ngay_lui ?? 2}"></label>
     <label class="f"><span>Ngưỡng giờ làm việc tối đa/ngày (phút; để trống là không áp dụng)</span><input type="number" id="ch-nguong" min="1" value="${ch.nguong_gio_cong_phut ?? ''}"></label>
     <label class="f"><span>Giới hạn phút của một máy trong một ngày</span><input type="number" id="ch-may" min="1" value="${ch.gioi_han_phut_may ?? 1440}"></label>
@@ -320,7 +322,7 @@ async function qtChotKy(el) {
     <p class="muted small">Chỉ chốt được khi mọi báo ca trong tháng đã duyệt và không còn yêu cầu sửa chờ xử lý. Tháng đã chốt thì không ai sửa được số liệu cho đến khi mở khóa.</p></div>
     <h2>Các tháng đã chốt</h2>${ky.map((k) => `<div class="card row sb"><b>Tháng ${k.thang.slice(5, 7)}/${k.thang.slice(0, 4)}</b><span class="muted">${esc(tenNV(k.nguoi_chot))} · ${gioVN(k.thoi_diem)}</span></div>`).join('') || '<div class="card muted">Chưa chốt tháng nào.</div>'}`;
   const thang = () => $('#ck-thang').value + '-01';
-  $('#ck-chot').onclick = async (e) => { if (await hoi('Chốt tháng', `Chốt số liệu tháng ${$('#ck-thang').value}?`, 'Chốt')) chay(e.target, async () => { await q(sb.rpc('chot_ky', { p_thang: thang() })); toast('Đã chốt'); dieuHuong(); }); };
+  $('#ck-chot').onclick = async (e) => { if (await hoi('Chốt tháng', `Chốt số liệu tháng <b>${$('#ck-thang').value.split('-').reverse().join('/')}</b>? Sau khi chốt không ai sửa được số liệu tháng này; muốn sửa phải mở khóa tháng (ghi lý do).`, 'Chốt tháng')) chay(e.target, async () => { await q(sb.rpc('chot_ky', { p_thang: thang() })); toast('Đã chốt'); dieuHuong(); }); };
   $('#ck-mo').onclick = async (e) => { const ld = await nhapLyDo('Mở khóa tháng ' + $('#ck-thang').value); if (ld) chay(e.target, async () => { await q(sb.rpc('mo_khoa_ky', { p_thang: thang(), p_ly_do: ld })); toast('Đã mở khóa'); dieuHuong(); }); };
 }
 

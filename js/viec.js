@@ -71,7 +71,7 @@ async function manHinhViecDuocGiao() {
     }).join('') || `<div class="card muted">${L.tim || L.loc ? 'Không có việc nào khớp tìm kiếm hoặc bộ lọc.' : ds.length ? 'Các việc được giao đều đã đủ số. Bỏ tick "Ẩn việc đã đủ" để xem lại.' : 'Chưa có việc nào được giao đích danh cho bạn. Bạn vẫn báo ca được mọi nguyên công chưa giao cho ai.'}</div>`;
   };
   $('#main').innerHTML = `<div class="dau-trang"><div><h1>Việc được giao</h1>
-      <p class="phu-de">Các nguyên công trên phiếu giao việc đang mở đã giao đích danh cho bạn, kèm số lượng của bạn. Khi báo ca, việc được giao hiện lên đầu danh sách.</p></div>
+      ${hd('viec')}</div>
       <a class="btn chinh" href="#/bao-ca">Đến báo ca</a></div>
     <div class="the-so so-lon"><div class="o-so"><span>Việc còn phải làm</span><b>${fmtSo(soViecCon)}</b></div>
       <div class="o-so"><span>Tổng số được giao</span><b>${fmtSo(tongGiao)}</b></div>
@@ -80,7 +80,6 @@ async function manHinhViecDuocGiao() {
       <div class="nhanh-loc">${LOC.map(([k]) => `<button class="btn nho" data-loc-viec="${k}"></button>`).join('')}</div>
       <div class="row sb"><label class="o-chon"><input type="checkbox" class="chk" id="vg-an" ${anXong ? 'checked' : ''}> Ẩn việc đã đủ</label>
         <span class="row"><span class="muted small" id="vg-dem"></span><button class="btn nho hide" id="vg-xoa">Xóa lọc</button></span></div></div>` : ''}
-    <p class="muted small">Làm nhiều việc: tick "Chọn" rồi bấm "Báo ca … việc đã chọn" để ghi lần lượt. "Còn" = giao − đã duyệt (OK + NG).</p>
     <div id="vg-ds" class="luoi-the"></div>
     <div class="thanh-duoi hide" id="vg-thanh"></div>`;
   const viecCua = (k) => { const [dong, nc] = k.split('|').map(Number); const r = ds.find((x) => x.dong_cv_id === dong && x.nguyen_cong_id === nc); return { dong, nc, ten: `${r.chi_tiet} · ${tenNC(nc)}` }; };

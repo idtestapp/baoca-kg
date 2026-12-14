@@ -2,13 +2,6 @@
 'use strict';
 
 /* ---------- Điều hướng ---------- */
-const PHU_DE = {
-  'bao-ca': 'Báo ca của bạn theo từng ngày. Bản nháp sửa được; gửi duyệt rồi thì chờ trưởng ca hoặc quản đốc duyệt.',
-  duyet: 'Báo ca và yêu cầu sửa đang chờ duyệt. Người tự nhập hoặc nhập hộ không tự duyệt được.',
-  phieu: 'Phiếu giao việc của xí nghiệp. Phiếu khẩn cấp và sắp đến hạn hiện lên trước.',
-  'quan-tri': 'Tài khoản, danh mục, cấu hình, chốt kỳ, nhật ký sửa và lỗi app.',
-  'tai-khoan': 'Thông tin đăng nhập và đổi mật khẩu.',
-};
 function veNav() {
   const muc = [['#/bao-ca', 'baoCa', 'Báo ca']];
   if (coVai('cong_nhan')) muc.push(['#/viec', 'viec', 'Việc được giao', 'Việc']);
@@ -20,6 +13,7 @@ function veNav() {
   $('#nav').innerHTML = muc.map(([h, i, t, ngan]) => `<a href="${h}" data-h="${h}">${svg(i)}<span class="nhan-dai">${t}</span><span class="nhan-ngan">${ngan || t}</span><span class="dem hide"></span></a>`).join('');
   capNhatSoChoDuyet();
   capNhatSoLoiApp();
+  capNhatSoBiSua();
 }
 // Quản trị: số lỗi app mới kể từ lần xem gần nhất, hiện trên mục Quản trị
 async function capNhatSoLoiApp() {
@@ -32,14 +26,13 @@ async function capNhatSoLoiApp() {
     if (el) { el.textContent = count || ''; el.classList.toggle('hide', !count); el.title = count ? `${count} lỗi app mới` : ''; }
   } catch (e) { /* bỏ qua */ }
 }
-// Thêm dòng mô tả dưới tiêu đề các màn hình danh sách
+// Thêm nút "Hướng dẫn" dưới tiêu đề (màn hình chưa tự gắn khi vẽ)
 function themPhuDe(p) {
-  if (p[1] && p[0] !== 'quan-tri') return;
-  const h1 = $('#main h1');
-  if (!h1 || $('#main .phu-de') || !PHU_DE[p[0]]) return;
+  const h1 = $('#main h1'), html = hd(khoaHD(p));
+  if (!h1 || !html || $('#main .huong-dan')) return;
   const cha = h1.parentElement;
-  const pd = document.createElement('p');
-  pd.className = 'phu-de'; pd.textContent = PHU_DE[p[0]];
+  const tam = document.createElement('div'); tam.innerHTML = html;
+  const pd = tam.firstElementChild;
   if (cha.classList.contains('row') && cha.classList.contains('sb')) {
     const khoi = document.createElement('div');
     cha.insertBefore(khoi, h1); khoi.append(h1, pd);
