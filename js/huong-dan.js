@@ -199,7 +199,7 @@ const HD = {
     buoc: [
       'Gõ vào ô Tìm (không cần dấu) hoặc tick <b>Chỉ việc quá hạn hoặc còn ≤ 7 ngày</b>.',
       'Bấm một hàng để xem từng lần báo ca của việc đó.',
-      ...(laQD() ? ['Đóng dòng: bấm <b>Đóng dòng</b> ở từng hàng, hoặc tick nhiều hàng rồi bấm <b>Đóng … dòng đã chọn</b>. App hỏi lại trước khi đóng.'] : []),
+      ...(laQD() ? ['Đóng dòng: bấm <b>Đóng</b> ở từng hàng, hoặc tick nhiều hàng rồi bấm <b>Đóng … dòng đã chọn</b>. App hỏi lại trước khi đóng.'] : []),
     ],
     luu: ['Dòng đã đóng mở lại được trong màn hình phiếu.'],
   }),
