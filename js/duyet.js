@@ -98,7 +98,17 @@ async function manHinhDuyet() {
   };
 
   const coLoc = () => !!(L.tim || L.ngay || L.ca || L.nhom || L.to || L.canh);
+  // Yêu cầu sửa: lọc theo ô Tìm (tên/mã CN, ngày, chi tiết, số phiếu, máy)
+  const locYC = () => {
+    const tu = ocChu(L.tim || '').split(/\s+/).filter(Boolean), ds = $$('.yc-muc');
+    if (!ds.length) return;
+    let n = 0;
+    ds.forEach((el) => { const ok = tu.every((w) => el.dataset.chu.includes(w)); el.classList.toggle('hide', !ok); if (ok) n++; });
+    $('#yc-dem').textContent = `Yêu cầu sửa chờ xử lý (${tu.length ? `${n}/${ds.length}` : ds.length})`;
+    $('#yc-rong').classList.toggle('hide', n > 0);
+  };
   const veDS = () => {
+    if ($('#yc-dem')) locYC();
     const hien = [];
     X.forEach((x) => { const k = hop(x); if (k) hien.push([x, k]); });
     const idHien = new Set(hien.map(([x]) => x.b.id));
@@ -139,7 +149,8 @@ async function manHinhDuyet() {
     const dm = Object.fromEntries(dongs.map((d) => [d.id, d]));
     ycHtml = yc.map((y) => {
       const b = bcs.find((x) => x.id === y.bao_ca_id);
-      return `<div class="muted small" style="margin:8px 0 2px">Báo ca <a href="#/bao-ca/${b.id}">${ngayVN(b.ngay_bao_ca)} · ${esc(tenNV(b.nhan_vien_id))}</a></div>${theYeuCau(y, b, dm)}`;
+      const chu = ocChu([tenNV(b.nhan_vien_id), maNV(b.nhan_vien_id), ngayVN(b.ngay_bao_ca), ...b.bao_ca_gia_cong.map((g) => { const d = dm[g.dong_cv_id] || {}; return [d.chi_tiet, d.ten_san_pham, d.phieu_giao_viec?.so_phieu, d.phieu_giao_viec?.so_lenh_kh, tenMay(g.may_id), maMay(g.may_id)].join(' '); })].join(' '));
+      return `<div class="yc-muc" data-chu="${esc(chu)}"><div class="muted small" style="margin:8px 0 2px">Báo ca <a href="#/bao-ca/${b.id}">${ngayVN(b.ngay_bao_ca)} · ${esc(tenNV(b.nhan_vien_id))}</a></div>${theYeuCau(y, b, dm)}</div>`;
     }).join('');
   }
   const boLoc = X.length ? `<div class="card bo-loc loc-duyet"><div class="hang-loc">
@@ -157,8 +168,8 @@ async function manHinhDuyet() {
     <div class="row sb"><div class="row"><h2 id="d-dem">Chờ duyệt (${X.length})</h2><button class="btn nho hide" id="d-xoa">Xóa lọc</button></div>
       ${X.length ? '<div class="row hang-duyet"><button class="btn" id="chon-het">Chọn tất cả đang hiện</button><button class="btn chinh" id="duyet-chon">Duyệt đã chọn</button></div>' : ''}</div>
     <div id="d-ds"></div>
-    <h2>Yêu cầu sửa chờ xử lý (${yc.length})</h2>
-    ${ycHtml || '<div class="card muted">Không có yêu cầu sửa.</div>'}`;
+    <h2 id="yc-dem">Yêu cầu sửa chờ xử lý (${yc.length})</h2>
+    ${ycHtml || '<div class="card muted">Không có yêu cầu sửa.</div>'}<div class="card muted hide" id="yc-rong">Không có yêu cầu sửa nào khớp ô Tìm.</div>`;
   veDS();
   $('#main').onclick = (e) => {
     const cn = e.target.closest('[data-chon-nhom]');

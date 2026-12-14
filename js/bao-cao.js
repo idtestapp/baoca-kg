@@ -540,7 +540,7 @@ async function bcTienDo() {
     { t: 'Nguyên công', k: 'nc' }, { t: 'SL giao', k: 'sl', n: true }, { t: 'OK', k: 'ok', n: true }, { t: 'NG', k: 'ng', n: true }, { t: 'Chờ duyệt', k: 'cho', n: true },
     { t: 'Còn lại', k: 'con', n: true, h: (r) => `<b>${fmtSo(r.con)}</b>` },
     { t: 'Xong', k: 'xong', n: true, v: (r) => (r.sl ? (r.ok + r.ng) / r.sl : 0), h: (r) => `${fmtPT(r.sl ? (r.ok + r.ng) / r.sl : 0)}${thanh(r.sl ? (r.ok + r.ng) / r.sl : 0)}`, x: (r) => (r.sl ? (r.ok + r.ng) / r.sl : 0) },
-    ...(qd ? [{ t: '', k: 'dongNhanh', x: () => '', v: () => '', h: (r) => `<button class="btn nho nhe" data-dong-nhanh="${r.did}" title="Đóng dòng công việc này (mọi nguyên công)" aria-label="Đóng dòng công việc này">Đóng</button>` }] : []),
+    ...(qd ? [{ t: '', k: 'dongNhanh', x: () => '', v: () => '', h: (r) => `<button class="btn nho nhe" data-dong-nhanh="${r.did}" title="Đóng dòng công việc này (mọi nguyên công)" aria-label="Đóng dòng công việc này">Đóng dòng</button>` }] : []),
   ];
   const thanhChon = () => {
     const el = $('#td-chon'); if (!el) return;

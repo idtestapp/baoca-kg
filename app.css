@@ -2,7 +2,7 @@
 :root, [data-theme="sang"] {
   --nen: #f4efe4; --nen-ben: #ece5d5; --the: #fffdf8; --the-2: #f8f3e8; --vien: #e3d9c5; --vien-dam: #d3c7ae;
   --chu: #1f2a26; --mo: #5c6259; --nhan: #2f8f74; --nhan-dam: #24735d; --nhan-nhat: #e2efe6; --nhan-chu: #1f6a54;
-  --do: #b8402f; --do-nhat: #f8e4de; --vang: #8a5300; --vang-nhat: #fbeed2; --luc: #276b3f; --luc-nhat: #e1f0e4;
+  --do: #a8392b; --do-nhat: #f8e4de; --vang: #8a5300; --vang-nhat: #fbeed2; --luc: #276b3f; --luc-nhat: #e1f0e4;
   --xam-nhat: #ede7da; --bong: 0 1px 2px rgba(60, 50, 30, .05), 0 2px 10px rgba(60, 50, 30, .04);
   --toast: #23302b; --focus: rgba(47, 143, 116, .28);
   --nut: #24735d; --nut-dam: #1d5f4c; --nut-chu: #fff; --vien-o: #968a70;
@@ -895,3 +895,36 @@ label.f.chon-muc-qt { display: none; }
 .lan-sua + .lan-sua { border-top: 1px dashed var(--vien); margin-top: 10px; padding-top: 10px; }
 .lan-sua ul { margin: 6px 0; padding-left: 18px; font-size: 14px; } .lan-sua li { margin: 3px 0; }
 .lan-sua s { color: var(--do); } .lan-sua .gt-moi { color: var(--luc); }
+
+/* ===================== Đề xuất sau đánh giá lại 14/12 ===================== */
+/* 2. Vùng bấm trên điện thoại: nút góc trên, Hướng dẫn, nút nhỏ, mũi tên ô chọn, ô tick chọn hàng */
+@media (max-width: 640px) {
+  .nut-icon { width: 42px; height: 42px; }
+  .huong-dan > summary { min-height: 36px; padding: 6px 14px 6px 8px; }
+  .btn.nho { min-height: 40px; padding: 6px 13px; }
+  .oc-mui { padding: 11px; right: 0; }
+  table.bang-bc input.chon-hang { width: 24px; height: 24px; }
+}
+/* 3–4. Bảng báo cáo trên điện thoại: thẻ gọn — ô chữ mỗi ô một hàng, ô số xếp cạnh nhau, ô tick góc phải, nút cuối hàng */
+@media (max-width: 640px) {
+  table.bang-bc:not(.bang-thang) tr:not(.dong-rong):not(:has(> th)) { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 16px; position: relative; padding: 10px 12px; }
+  table.bang-bc:not(.bang-thang) td { display: block; width: auto; padding: 0; text-align: left; font-size: 14px; }
+  table.bang-bc:not(.bang-thang) td::before { content: attr(data-nhan); color: var(--mo); font-size: 12.5px; margin-right: 6px; max-width: none; padding: 0; }
+  table.bang-bc:not(.bang-thang) td:not(.n) { flex: 1 1 100%; }
+  table.bang-bc:not(.bang-thang) td.n { flex: 0 0 auto; font-weight: 600; }
+  table.bang-bc:not(.bang-thang) td.n::before { font-weight: 400; margin-right: 4px; }
+  table.bang-bc:not(.bang-thang) td > div { text-align: left; display: inline; }
+  table.bang-bc:not(.bang-thang) td > div::before { content: " · "; color: var(--mo); }
+  table.bang-bc:not(.bang-thang) td > div:first-child:not(:only-child)::before { content: none; }
+  table.bang-bc:not(.bang-thang) td.cot-dau { font-size: 15px; font-weight: 600; border: 0; padding: 0; margin: 0 0 2px; }
+  table.bang-bc:not(.bang-thang) td.cot-dau::before { content: none; }
+  table.bang-bc:not(.bang-thang) td:has(> input.chon-hang) { position: absolute; top: 8px; right: 10px; flex: none; }
+  table.bang-bc:not(.bang-thang) td:has(> input.chon-hang)::before { content: none; }
+  table.bang-bc:not(.bang-thang) tr:has(input.chon-hang) td.cot-dau + td, table.bang-bc:not(.bang-thang) tr:has(input.chon-hang) > td:nth-child(2) { padding-right: 36px; font-weight: 600; font-size: 15px; }
+  table.bang-bc:not(.bang-thang) tr:has(input.chon-hang) > td:nth-child(2)::before { content: none; }
+  table.bang-bc:not(.bang-thang) td:has(> .thanh) { flex: 1 1 100%; display: flex; align-items: center; gap: 8px; }
+  table.bang-bc:not(.bang-thang) td:has(> .btn):not(:has(> div)) { flex: 1 1 100%; text-align: right; }
+  table.bang-bc:not(.bang-thang) td:has(> .btn)::before { content: none; }
+  table.bang-bc:not(.bang-thang) td:empty { display: none; }
+  table.bang-bc:not(.bang-thang) tr.dong-tong td { border-top: 0; background: none; }
+}

@@ -81,7 +81,7 @@ const HD = {
       'Bấm vào thẻ để xem chi tiết; báo ca đã xem ổn thì tick ô vuông để chọn.',
       'Bấm <b>Duyệt đã chọn</b>. <b>Chọn tất cả đang hiện</b> chỉ chọn những báo ca đang thấy.',
       'Báo ca sai: mở ra rồi bấm <b>Trả lại</b> kèm lý do, hoặc <b>Sửa số liệu</b> nếu sai nhỏ đã hỏi rõ công nhân.',
-      'Yêu cầu sửa ở cuối trang: so số cũ (đỏ) với số mới (xanh), rồi bấm <b>Chấp nhận</b> hoặc <b>Từ chối</b> kèm lý do.',
+      'Yêu cầu sửa ở cuối trang (cũng lọc theo ô Tìm): so số cũ (đỏ) với số mới (xanh), rồi bấm <b>Chấp nhận</b> hoặc <b>Từ chối</b> kèm lý do.',
     ],
     luu: [
       'Không ai tự duyệt được báo ca mình làm hoặc nhập hộ.',
@@ -199,7 +199,7 @@ const HD = {
     buoc: [
       'Gõ vào ô Tìm (không cần dấu) hoặc tick <b>Chỉ việc quá hạn hoặc còn ≤ 7 ngày</b>.',
       'Bấm một hàng để xem từng lần báo ca của việc đó.',
-      ...(laQD() ? ['Đóng dòng: bấm <b>Đóng</b> ở từng hàng, hoặc tick nhiều hàng rồi bấm <b>Đóng … dòng đã chọn</b>. App hỏi lại trước khi đóng.'] : []),
+      ...(laQD() ? ['Đóng dòng: bấm <b>Đóng dòng</b> ở từng hàng, hoặc tick nhiều hàng rồi bấm <b>Đóng … dòng đã chọn</b>. App hỏi lại trước khi đóng.'] : []),
     ],
     luu: ['Dòng đã đóng mở lại được trong màn hình phiếu.'],
   }),
