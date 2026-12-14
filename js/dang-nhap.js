@@ -54,10 +54,11 @@ function manHinhDangNhap(loi = '') {
     const btn = $('button', e.target);
     const ma = $('#dn-ma').value.trim().toLowerCase();
     await chay(btn, async () => {
-      const { error } = await sb.auth.signInWithPassword({ email: ma + CAU_HINH.duoiEmail, password: $('#dn-mk').value });
+      const { data: dn, error } = await sb.auth.signInWithPassword({ email: ma + CAU_HINH.duoiEmail, password: $('#dn-mk').value });
       if (error) throw error;
       // Vẫn đang dùng mật khẩu mặc định thì bắt đổi, kể cả khi cờ "phải đổi" đã tắt
-      try { if ($('#dn-mk').value === MK_MAC_DINH) sessionStorage.setItem('mk-mac-dinh', '1'); else sessionStorage.removeItem('mk-mac-dinh'); } catch (e2) { /* bỏ qua */ }
+      // localStorage (không phải sessionStorage): tắt hẳn app rồi mở lại vẫn nhớ, vẫn bắt đổi
+      try { if ($('#dn-mk').value === MK_MAC_DINH && dn?.user?.id) localStorage.setItem('mk-mac-dinh', dn.user.id); else localStorage.removeItem('mk-mac-dinh'); } catch (e2) { /* bỏ qua */ }
       await khoiDong();
     });
   };
@@ -91,8 +92,12 @@ async function khoiDong() {
     veNguoiDung(me);
     document.body.classList.remove('dang-xuat');
     datLaiHetGio();
+    // Còn dùng mật khẩu mặc định thì bắt đổi: dấu trên máy này, hoặc máy chủ kiểm (SQL 27, tự bật cờ phải đổi)
     let macDinh = false;
-    try { macDinh = sessionStorage.getItem('mk-mac-dinh') === '1'; } catch (e2) { /* bỏ qua */ }
+    try { macDinh = localStorage.getItem('mk-mac-dinh') === uid; } catch (e2) { /* bỏ qua */ }
+    if (!me.phai_doi_mat_khau && !macDinh) {
+      try { const { data: md, error: lmd } = await sb.rpc('kiem_mat_khau_mac_dinh'); if (!lmd && md === true) macDinh = true; } catch (e2) { /* bỏ qua: máy chủ chưa có hàm */ }
+    }
     if (macDinh) me.phai_doi_mat_khau = true;
     if (me.phai_doi_mat_khau) return manHinhDoiMatKhau(true);
     veLaiManHinhCu();
@@ -123,7 +128,7 @@ function manHinhDoiMatKhau(batBuoc) {
       if (error) throw error;
       await q(sb.rpc('da_doi_mat_khau'));
       S.me.phai_doi_mat_khau = false;
-      try { sessionStorage.removeItem('mk-mac-dinh'); } catch (e2) { /* bỏ qua */ }
+      try { localStorage.removeItem('mk-mac-dinh'); } catch (e2) { /* bỏ qua */ }
       toast('Đã đổi mật khẩu');
       veNav();
       location.hash = '#/bao-ca';
