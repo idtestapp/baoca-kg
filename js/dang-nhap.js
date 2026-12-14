@@ -56,6 +56,8 @@ function manHinhDangNhap(loi = '') {
     await chay(btn, async () => {
       const { error } = await sb.auth.signInWithPassword({ email: ma + CAU_HINH.duoiEmail, password: $('#dn-mk').value });
       if (error) throw error;
+      // Vẫn đang dùng mật khẩu mặc định thì bắt đổi, kể cả khi cờ "phải đổi" đã tắt
+      try { if ($('#dn-mk').value === MK_MAC_DINH) sessionStorage.setItem('mk-mac-dinh', '1'); else sessionStorage.removeItem('mk-mac-dinh'); } catch (e2) { /* bỏ qua */ }
       await khoiDong();
     });
   };
@@ -89,6 +91,9 @@ async function khoiDong() {
     veNguoiDung(me);
     document.body.classList.remove('dang-xuat');
     datLaiHetGio();
+    let macDinh = false;
+    try { macDinh = sessionStorage.getItem('mk-mac-dinh') === '1'; } catch (e2) { /* bỏ qua */ }
+    if (macDinh) me.phai_doi_mat_khau = true;
     if (me.phai_doi_mat_khau) return manHinhDoiMatKhau(true);
     veLaiManHinhCu();
     veNav();
@@ -104,7 +109,7 @@ function manHinhDoiMatKhau(batBuoc) {
   $('#main').innerHTML = `<div class="login card"><h1>Đổi mật khẩu</h1>
     ${batBuoc ? '<div class="tin">Lần đầu đăng nhập, bạn cần đặt mật khẩu mới.</div>' : ''}
     <form id="f-mk">
-      <label class="f"><span>Mật khẩu mới (tối thiểu 6 ký tự)</span><input type="password" id="mk1" autocomplete="new-password" required minlength="6"></label>
+      <label class="f"><span>Mật khẩu mới (tối thiểu 6 ký tự, không dùng ${MK_MAC_DINH})</span><input type="password" id="mk1" autocomplete="new-password" required minlength="6"></label>
       <label class="f"><span>Nhập lại mật khẩu mới</span><input type="password" id="mk2" autocomplete="new-password" required minlength="6"></label>
       <button class="btn chinh full" type="submit">Lưu mật khẩu</button>
     </form></div>`;
@@ -112,11 +117,13 @@ function manHinhDoiMatKhau(batBuoc) {
     e.preventDefault();
     const a = $('#mk1').value, b = $('#mk2').value;
     if (a !== b) return toast('Hai mật khẩu không khớp', true);
+    if (a === MK_MAC_DINH) return toast(`Không được dùng mật khẩu mặc định ${MK_MAC_DINH}. Hãy đặt mật khẩu khác.`, true);
     await chay($('button', e.target), async () => {
       const { error } = await sb.auth.updateUser({ password: a });
       if (error) throw error;
       await q(sb.rpc('da_doi_mat_khau'));
       S.me.phai_doi_mat_khau = false;
+      try { sessionStorage.removeItem('mk-mac-dinh'); } catch (e2) { /* bỏ qua */ }
       toast('Đã đổi mật khẩu');
       veNav();
       location.hash = '#/bao-ca';

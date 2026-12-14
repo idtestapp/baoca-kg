@@ -41,6 +41,9 @@ const TT_DONG = { dang_lam: 'Đang làm', hoan_tat: 'Hoàn tất', dong: 'Đã �
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Mật khẩu ban đầu điền sẵn khi thêm tài khoản (chọn 14/12/2026): phải đổi khi đăng nhập lần đầu,
+// không được đặt lại thành mật khẩu này (app chặn; máy chủ: da_doi_mat_khau, SQL 26)
+const MK_MAC_DINH = '11111111';
 const so = (v) => (v === null || v === undefined || v === '' ? 0 : Number(v));
 const DINH_DANG_SO = new Intl.NumberFormat('vi-VN');
 const fmtSo = (v) => DINH_DANG_SO.format(so(v));

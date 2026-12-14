@@ -257,13 +257,13 @@ const HD = {
   'qt-nhan-vien': () => ({
     mo: 'Tài khoản nhân viên: mã NV, họ tên, nhóm, tổ, hệ số, vai trò, đang làm hay đã nghỉ.',
     buoc: [
-      'Thêm từng người: <b>+ Nhân viên</b>, ghi mã NV, họ tên, vai trò, mật khẩu ban đầu (tối thiểu 6 ký tự).',
-      'Thêm cả danh sách: <b>Nhập từ Excel</b>, nhập mật khẩu ban đầu chung, chọn file danh sách. Mã đã có thì cập nhật, mã mới thì tạo tài khoản.',
+      'Thêm từng người: <b>+ Nhân viên</b>, ghi mã NV, họ tên, vai trò. Mật khẩu ban đầu điền sẵn 11111111 (sửa được).',
+      'Thêm cả danh sách: <b>Nhập từ Excel</b>, chọn file danh sách (mật khẩu ban đầu chung điền sẵn 11111111). Mã đã có thì cập nhật, mã mới thì tạo tài khoản.',
       'Quên mật khẩu: bấm <b>Đặt lại MK</b> ở người đó.',
     ],
     luu: [
       'Người nghỉ việc: chọn "Đã nghỉ" để khóa đăng nhập; dữ liệu cũ giữ nguyên.',
-      'Báo mật khẩu ban đầu riêng cho từng người; lần đầu đăng nhập phải đổi mật khẩu.',
+      'Lần đầu đăng nhập nhân viên phải đổi mật khẩu. Nhắc người mới đăng nhập sớm: tài khoản còn nhãn <b>Chưa đổi MK</b> vẫn dùng mật khẩu mặc định, ai biết mã NV cũng vào được.',
     ],
   }),
   'qt-nhom': () => ({
@@ -322,7 +322,7 @@ const HD = {
   }),
   'tai-khoan': () => ({
     mo: 'Thông tin đăng nhập của bạn.',
-    buoc: ['<b>Đổi mật khẩu</b>: nhập mật khẩu mới, tối thiểu 6 ký tự.', '<b>Đăng xuất</b> khi dùng máy chung.'],
+    buoc: ['<b>Đổi mật khẩu</b>: nhập mật khẩu mới, tối thiểu 6 ký tự, không được dùng 11111111.', '<b>Đăng xuất</b> khi dùng máy chung.'],
     luu: ['App tự đăng xuất sau 30 phút không thao tác.', 'Quên mật khẩu: báo quản trị đặt lại.'],
   }),
 };

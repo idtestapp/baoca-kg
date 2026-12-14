@@ -69,7 +69,7 @@ async function qtNhanVien(el) {
       <label class="f"><span>Họ tên</span><input type="text" id="nv-ten"></label></div>
       ${oThongTin()}
       <label class="f"><span>Vai trò</span><div>${formVaiTro()}</div></label>
-      <label class="f"><span>Mật khẩu ban đầu (tối thiểu 6 ký tự, nhân viên sẽ phải đổi)</span><input type="text" id="nv-mk" autocomplete="off"></label>
+      <label class="f"><span>Mật khẩu ban đầu (mặc định ${MK_MAC_DINH}; tối thiểu 6 ký tự, nhân viên sẽ phải đổi)</span><input type="text" id="nv-mk" autocomplete="off" value="${MK_MAC_DINH}"></label>
       <div class="actions"><button class="btn chinh" id="nv-ok">Tạo</button><button class="btn" id="nv-huy">Hủy</button></div>`, (m) => {
     $('#nv-huy', m).onclick = dongModal;
     ganTaoNhanh($('#f-nhom', m), 'nhom'); ganTaoNhanh($('#f-to', m), 'to');
@@ -170,7 +170,7 @@ function nhapNhanVienExcel(hoSo) {
   let kq = null, tenFile = '';
   moModal(`<h3>Nhập danh sách nhân viên từ Excel</h3>
     <p class="small">Dùng luôn file danh sách công nhân đang có. App nhận cột theo tên tiêu đề: <b>Mã nhân viên</b>, <b>Họ và tên</b>, Ngày tháng năm sinh, SĐT liên hệ, Phân nhóm (HC / Trưởng ca / LĐ), Nhóm công việc – Làm lương, Diễn giải chi tiết, Tổ, HS. Mã đã có thì cập nhật thông tin, mã mới thì tạo tài khoản.</p>
-    <label class="f"><span>Mật khẩu ban đầu chung cho tài khoản mới (tối thiểu 6 ký tự)</span><input type="text" id="ex-mk" autocomplete="off"></label>
+    <label class="f"><span>Mật khẩu ban đầu chung cho tài khoản mới (mặc định ${MK_MAC_DINH}; tối thiểu 6 ký tự)</span><input type="text" id="ex-mk" autocomplete="off" value="${MK_MAC_DINH}"></label>
     <div class="actions"><label class="btn chinh">Chọn file Excel<input type="file" id="ex-file" accept=".xlsx,.xls,.csv" class="hide"></label></div>
     <div id="ex-xem"></div>`, (m) => {
     m.style.maxWidth = '980px';
