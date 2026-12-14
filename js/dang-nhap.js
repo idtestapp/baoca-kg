@@ -109,12 +109,33 @@ async function khoiDong() {
   }
 }
 
+// Quy tắc mật khẩu khi tự đổi (giống loi_mat_khau ở máy chủ, SQL 28): báo ngay, máy chủ kiểm lại
+const MK_DE_DOAN = ['123456', '1234567', '12345678', '123456789', '1234567890', '654321', '987654321', '123123', '123321', '112233',
+  '121212', '147258', '147258369', '159753', '123654', 'abc123', 'abc12345', '123abc', 'a123456', 'a12345678', '1q2w3e4r', '1qaz2wsx',
+  'qwerty', 'qwerty123', 'password', 'password1', 'matkhau', 'matkhau1', 'matkhau123', 'iloveyou', 'anhyeuem', 'emyeuanh', 'baoca',
+  'baoca123', 'khuonga', 'khuonga123', 'admin123'];
+const canMkManh = () => !!S.me && ['truong_ca', 'quan_doc', 'quan_tri'].some((v) => S.me.vai_tro.includes(v));
+const goMk = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+function loiMatKhau(v) {
+  if (canMkManh()) { if (v.length < 8 || !/[^\d\s\p{P}\p{S}]/u.test(v) || !/\d/.test(v)) return 'Mật khẩu của trưởng ca, quản đốc, quản trị phải có ít nhất 8 ký tự, gồm cả chữ và số'; }
+  else if (v.length < 6) return 'Mật khẩu tối thiểu 6 ký tự';
+  const gon = goMk(v).replace(/[^a-z0-9]/g, '');
+  if (MK_DE_DOAN.includes(v.toLowerCase()) || MK_DE_DOAN.includes(gon) || /^(.)\1*$/.test(v)
+    || (/^\d+$/.test(v) && ('01234567890123456789'.includes(v) || '98765432109876543210'.includes(v)))) return 'Mật khẩu này quá dễ đoán, hãy chọn mật khẩu khác';
+  const ma = String(S.me?.ma_nv || '').replace(/[^A-Za-z0-9]/g, '').toLowerCase();
+  const tu = goMk(String(S.me?.ho_ten || '').replace(/\(.*?\)/g, ' ')).replace(/[^a-z0-9 ]/g, ' ').trim().split(/\s+/).filter(Boolean);
+  const ten = tu.join(''), cuoi = tu[tu.length - 1] || '', chu = gon.replace(/\d/g, '');
+  if ((ma.length >= 2 && gon.includes(ma)) || (ten.length >= 2 && gon.includes(ten)) || (chu.length >= 2 && (chu === ten || chu === cuoi))) return 'Mật khẩu không được chứa mã nhân viên hoặc họ tên của bạn';
+  return '';
+}
+
 function manHinhDoiMatKhau(batBuoc) {
   if (batBuoc) $('#nav').innerHTML = '';
   $('#main').innerHTML = `<div class="login card"><h1>Đổi mật khẩu</h1>
     ${batBuoc ? '<div class="tin">Lần đầu đăng nhập, bạn cần đặt mật khẩu mới.</div>' : ''}
     <form id="f-mk">
-      <label class="f"><span>Mật khẩu mới (tối thiểu 6 ký tự, không dùng ${MK_MAC_DINH})</span><input type="password" id="mk1" autocomplete="new-password" required minlength="6"></label>
+      <label class="f"><span>Mật khẩu mới</span><input type="password" id="mk1" autocomplete="new-password" required minlength="${canMkManh() ? 8 : 6}"></label>
+      <p class="muted small" style="margin:-6px 0 12px">${canMkManh() ? 'Ít nhất 8 ký tự, có cả chữ và số.' : 'Ít nhất 6 ký tự.'} Không dùng mật khẩu dễ đoán (${MK_MAC_DINH}, 123456…), không chứa mã nhân viên hay họ tên.</p>
       <label class="f"><span>Nhập lại mật khẩu mới</span><input type="password" id="mk2" autocomplete="new-password" required minlength="6"></label>
       <button class="btn chinh full" type="submit">Lưu mật khẩu</button>
     </form></div>`;
@@ -122,11 +143,16 @@ function manHinhDoiMatKhau(batBuoc) {
     e.preventDefault();
     const a = $('#mk1').value, b = $('#mk2').value;
     if (a !== b) return toast('Hai mật khẩu không khớp', true);
-    if (a === MK_MAC_DINH) return toast(`Không được dùng mật khẩu mặc định ${MK_MAC_DINH}. Hãy đặt mật khẩu khác.`, true);
+    const loi = loiMatKhau(a);
+    if (loi) return toast(loi, true);
     await chay($('button', e.target), async () => {
-      const { error } = await sb.auth.updateUser({ password: a });
-      if (error) throw error;
-      await q(sb.rpc('da_doi_mat_khau'));
+      // Máy chủ kiểm quy tắc rồi mới lưu (SQL 28). Máy chủ chưa có hàm thì dùng cách cũ.
+      const { error: le } = await sb.rpc('doi_mat_khau', { p_moi: a });
+      if (le && (le.code === 'PGRST202' || /could not find the function/i.test(le.message || ''))) {
+        const { error } = await sb.auth.updateUser({ password: a });
+        if (error) throw error;
+        await q(sb.rpc('da_doi_mat_khau'));
+      } else if (le) throw le;
       S.me.phai_doi_mat_khau = false;
       try { localStorage.removeItem('mk-mac-dinh'); } catch (e2) { /* bỏ qua */ }
       toast('Đã đổi mật khẩu');

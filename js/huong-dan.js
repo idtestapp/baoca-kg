@@ -322,7 +322,7 @@ const HD = {
   }),
   'tai-khoan': () => ({
     mo: 'Thông tin đăng nhập của bạn.',
-    buoc: ['<b>Đổi mật khẩu</b>: nhập mật khẩu mới, tối thiểu 6 ký tự, không được dùng 11111111.', '<b>Đăng xuất</b> khi dùng máy chung.'],
+    buoc: ['<b>Đổi mật khẩu</b>: công nhân tối thiểu 6 ký tự; trưởng ca, quản đốc, quản trị tối thiểu 8 ký tự có cả chữ và số. Không dùng mật khẩu dễ đoán (11111111, 123456…), không chứa mã nhân viên hay họ tên.', '<b>Đăng xuất</b> khi dùng máy chung.'],
     luu: ['App tự đăng xuất sau 30 phút không thao tác.', 'Quên mật khẩu: báo quản trị đặt lại.'],
   }),
 };
